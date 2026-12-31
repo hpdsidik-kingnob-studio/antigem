@@ -20,6 +20,8 @@ type agentRuntimeCheck struct {
 	RuntimeAvailable bool   `json:"runtime_available"`
 	Executable      string `json:"executable,omitempty"`
 	SkillFormat     string `json:"skill_format"`
+	SkillRoot       string `json:"skill_root"`
+	LoaderStatus    string `json:"loader_status"`
 	Reason          string `json:"reason"`
 }
 
@@ -51,10 +53,18 @@ func (a *AgentSkills) compatibility() []agentRuntimeCheck {
 	out := make([]agentRuntimeCheck, 0, len(candidates))
 	for _, item := range candidates {
 		check := agentRuntimeCheck{ID: item.id, SkillFormat: "SKILL.md"}
+		if root, err := a.skillsDir(item.id); err == nil {
+			check.SkillRoot = root
+		}
 		if resolver := a.runtimeResolvers[item.id]; resolver != nil {
 			path, status, reason := resolver()
 			check.Status, check.Reason = status, reason
 			check.RuntimeAvailable = status == "ready"
+			if check.RuntimeAvailable {
+				check.LoaderStatus = "documented"
+			} else {
+				check.LoaderStatus = "unavailable"
+			}
 			if path != "" {
 				check.Executable = path
 			}
@@ -63,10 +73,12 @@ func (a *AgentSkills) compatibility() []agentRuntimeCheck {
 			check.RuntimeAvailable = found
 			if found {
 				check.Status = "ready"
+				check.LoaderStatus = "documented"
 				check.Executable = path
-				check.Reason = "CLI ditemukan pada PATH host aktif; autentikasi provider belum diperiksa."
+				check.Reason = "CLI ditemukan pada PATH host aktif dan loader SKILL.md didokumentasikan pada root di bawah; aktivasi skill tertentu dan autentikasi provider belum diuji."
 			} else {
 				check.Status = "setup_needed"
+				check.LoaderStatus = "unavailable"
 				check.Reason = "CLI tidak ditemukan pada PATH host aktif. Pasang atau konfigurasi runtime agent ini pada host tersebut."
 			}
 		}
