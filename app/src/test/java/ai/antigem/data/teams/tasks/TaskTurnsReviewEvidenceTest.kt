@@ -54,6 +54,10 @@ class TaskTurnsReviewEvidenceTest {
             ToolCall(toolType = ToolType.BASH, command = "./gradlew testDebugUnitTest", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
         ))
         assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(gradleTestTask)))
+        val qualifiedGradleTestTask = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew :app:testDebugUnitTest", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
+        ))
+        assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(qualifiedGradleTestTask)))
         val misleadingTaskName = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
             ToolCall(toolType = ToolType.BASH, command = "./gradlew cleanTestData", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
         ))
