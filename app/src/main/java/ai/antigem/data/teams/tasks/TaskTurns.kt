@@ -235,25 +235,50 @@ object TaskTurns {
                 RegexOption.IGNORE_CASE).containsMatchIn(it)
         } ?: false
 
+    /** Verification categories are derived from the acceptance wording, not from any arbitrary successful shell call. */
+    internal fun requiredVerificationKinds(doneWhen: String?): Set<String> {
+        val text = doneWhen.orEmpty()
+        return buildSet {
+            if (Regex("""\\b(tests?|test suite)\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("test")
+            if (Regex("""\\b(build passes|build succeeds|compile succeeds)\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("build")
+            if (Regex("""\\blint\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("lint")
+            if (Regex("""\\btype.?check\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("typecheck")
+            if (Regex("""\\bci passes\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("ci")
+            if (Regex("""\\bverification\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("verification")
+        }
+    }
+
     internal fun hasSuccessfulVerificationCommand(
         msgs: List<ChatMessage>,
+        doneWhen: String?,
         excludedToolCallIds: Set<String> = emptySet()
-    ): Boolean =
-        msgs.filter { it.role == MessageRole.ASSISTANT }
+    ): Boolean {
+        val required = requiredVerificationKinds(doneWhen)
+        if (required.isEmpty()) return true
+        val successfulCommands = msgs.filter { it.role == MessageRole.ASSISTANT }
             .flatMap { it.toolCalls }
-            .any { call ->
-                call.id !in excludedToolCallIds &&
-                    call.toolType == ToolType.BASH &&
-                    call.status.equals("SUCCESS", ignoreCase = true) &&
-                    (call.exitCode ?: 0) == 0
-            }
+            .filter { call ->
+                call.id !in excludedToolCallIds && call.toolType == ToolType.BASH &&
+                    call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0
+            }.map { it.command.lowercase() }
+        fun matches(kind: String, command: String): Boolean = when (kind) {
+            "test" -> Regex("""(^|[\\s:./_-])(test|tests|check|verify)([\\s:./_-]|$)""").containsMatchIn(command)
+            "build" -> Regex("""(^|[\\s:./_-])(build|assemble|compile)([\\s:./_-]|$)""").containsMatchIn(command)
+            "lint" -> Regex("""(^|[\\s:./_-])(lint|ktlint|detekt)([\\s:./_-]|$)""").containsMatchIn(command)
+            "typecheck" -> Regex("""type.?check|typecheck|tsc""").containsMatchIn(command)
+            "ci" -> Regex("""gh\\s+(run|workflow)|act\\s|\\bci\\b""").containsMatchIn(command)
+            else -> Regex("""(test|check|verify|build|assemble|compile|lint|detekt|ktlint|type.?check|tsc)""").containsMatchIn(command)
+        }
+        return required.all { kind -> successfulCommands.any { matches(kind, it) } }
+    }
 
     internal fun missingRequiredVerification(
         doneWhen: String?,
         msgs: List<ChatMessage>,
         excludedToolCallIds: Set<String> = emptySet()
     ): Boolean =
-        requiresVerificationCommand(doneWhen) && !hasSuccessfulVerificationCommand(msgs, excludedToolCallIds)
+        requiredVerificationKinds(doneWhen).isNotEmpty() &&
+            !hasSuccessfulVerificationCommand(msgs, doneWhen, excludedToolCallIds)
 
     /** Count only successful, content-bearing read/inspection tools; writes and opaque tools are not review evidence. */
     internal fun inspectionToolCallIds(msgs: List<ChatMessage>): Set<String> =
