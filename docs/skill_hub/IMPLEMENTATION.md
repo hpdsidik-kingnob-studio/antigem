@@ -64,16 +64,19 @@ The first backend increment is now on the feature branch:
 - Added `POST /api/agent-skills/install-batch` with independent per-source install results; a failed source does not prevent later sources from being attempted.
 - Added Kotlin request/response DTOs and `AgentSkillsClient.inspectBatch` / `installBatch`, retaining `StorageEndpoint.forCurrentHost` as the caller-owned routing boundary.
 - Added a Go HTTP regression test covering mixed successful and failed sources and selected-path installation.
+- Added a multi-line GitHub source input to the shared Skills panel, aggregate skill selection, collision warnings/confirmation, batch installation and per-source partial-result reporting.
+- Added a bridge compatibility endpoint that checks whether each of the five CLI executables can be resolved on the active host. The result explicitly does not claim provider authentication.
+- Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
-**Not complete yet:** the shared Settings UI still uses the existing single-source interaction; there is no host-evidence compatibility endpoint or compatibility UI yet. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. The Go test is added but not executed.
+**Remaining:** compatibility currently proves executable presence only. It does not yet inspect disabled-agent flags, custom binary overrides for every CLI, provider authentication, or deeper per-agent skill-loader versions/capabilities. Those must remain separate checks. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
 
 ## Implementation sequence
 
-1. [Partial] Extend the Go bridge with batch inspect/install requests and structured per-source results, reusing the current single-source functions. Per-skill diagnostics and UI aggregation remain.
-2. Add compatibility inspection on the execution host. Report actual agent executable/runtime presence and format support separately; do not infer provider authentication from executable presence.
-3. [Partial] Add Kotlin DTOs and client methods with backward-compatible decoding. UI integration remains.
-4. Upgrade the shared AgentSkillsPanel to multi-line source entry, aggregate selection, batch progress and partial-result reporting. Keep the current single-source flow working.
-5. Add a compatibility summary to each agent's Skills page, bound to the selected host.
+1. [Done] Extend the Go bridge with batch inspect/install requests and structured per-source results, reusing the current single-source functions.
+2. [Partial] Inspect CLI executable presence on the execution host. Next: honor configured custom binary paths and disabled-agent flags, then report loader capability separately; do not infer provider authentication from executable presence.
+3. [Done] Add Kotlin DTOs and client methods with backward-compatible decoding.
+4. [Done] Upgrade the shared AgentSkillsPanel to multi-line source entry, aggregate selection, batch install and partial-result reporting. Keep the current single-source flow working.
+5. [Done, initial] Add a compatibility summary to the shared Skills page, bound to the selected host. Evidence depth still needs improvement.
 6. Add Go and Kotlin tests for mixed repositories, duplicate URLs, collisions, partial failures, disconnected targets, all five agent IDs and host routing.
 7. Update the user guide and phase 25 migration record after implementation.
 
