@@ -384,27 +384,27 @@ func TestAgentSkillsBatchReplacementConsentIsPerSkill(t *testing.T) {
 
 func TestSkillCompatibilityRequirements(t *testing.T) {
 	for _, agent := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
-		ok, reason := skillCompatibility(agent, "review-helper", "Review code changes.")
+		ok, reason := skillCompatibility(agent, "review-helper", "Review code changes.", true)
 		if !ok || reason == "" {
 			t.Errorf("%s should accept a portable skill: ok=%v reason=%q", agent, ok, reason)
 		}
 	}
 	for _, agent := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
-		ok, _ := skillCompatibility(agent, "review-helper", "")
+		ok, _ := skillCompatibility(agent, "review-helper", "", true)
 		if ok {
 			t.Errorf("%s should reject a skill without description", agent)
 		}
 	}
 	for _, agent := range []string{"codex", "dsh"} {
-		ok, _ := skillCompatibility(agent, "", "Review code changes.")
+		ok, _ := skillCompatibility(agent, "", "Review code changes.", false)
 		if ok {
 			t.Errorf("%s should require a frontmatter name", agent)
 		}
 	}
-	if ok, _ := skillCompatibility("dsh", "Review_Helper", "Review code changes."); ok {
+	if ok, _ := skillCompatibility("dsh", "Review_Helper", "Review code changes.", true); ok {
 		t.Fatal("DeepSeek Harness should require a kebab-case name")
 	}
-	if ok, _ := skillCompatibility("local", "review-helper", "Review code changes."); ok {
+	if ok, _ := skillCompatibility("local", "review-helper", "Review code changes.", true); ok {
 		t.Fatal("unknown agent must not be reported compatible")
 	}
 }
