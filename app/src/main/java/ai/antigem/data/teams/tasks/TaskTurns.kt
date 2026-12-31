@@ -265,7 +265,7 @@ object TaskTurns {
             }.map { it.command }
         fun matches(kind: String, command: String): Boolean {
             // Ignore output-only commands: printing the word "test" is not running a test.
-            val segments = command.split(Regex("""&&|\\|\\||[;|]"""))
+            val segments = command.split(Regex("""&&|[;|]+"""))
             return segments.any { segment ->
                 val tokens = Regex("""[A-Za-z0-9_.:/-]+""").findAll(segment).map { it.value }.toList()
                 if (tokens.isEmpty() || tokens.first().substringAfterLast('/').lowercase() in setOf("echo", "printf")) {
