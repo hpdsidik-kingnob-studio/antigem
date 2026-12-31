@@ -103,12 +103,12 @@ func (a *AgentSkills) skillsDir(agent string) (string, error) {
 		}
 		return filepath.Join(a.home, ".claude", "skills"), nil
 	case "codex":
-		if d := os.Getenv("CODEX_HOME"); d != "" {
-			return filepath.Join(d, "skills"), nil
-		}
-		return filepath.Join(a.home, ".codex", "skills"), nil
+		// Codex discovers personal skills from the shared Agent Skills root, not CODEX_HOME.
+		// CODEX_HOME remains the CLI config/state directory.
+		return filepath.Join(a.home, ".agents", "skills"), nil
 	case "agy":
-		return filepath.Join(a.home, ".gemini", "antigravity", "skills"), nil
+		// The Antigravity App, CLI and IDE all load this personal skills directory.
+		return filepath.Join(a.home, ".gemini", "config", "skills"), nil
 	case "opencode":
 		if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
 			return filepath.Join(d, "opencode", "skills"), nil
