@@ -56,11 +56,22 @@ All reads and writes must use the selected `StorageEndpoint` and the bridge runn
 - Never replace a different existing skill unless the user confirms.
 - Do not expose tokens, credentials, private paths or skill contents in diagnostics.
 
+## Current implementation status
+
+The first backend increment is now on the feature branch:
+
+- Added `POST /api/agent-skills/inspect-batch` with independent per-source success/error results and a 1–50 source bound.
+- Added `POST /api/agent-skills/install-batch` with independent per-source install results; a failed source does not prevent later sources from being attempted.
+- Added Kotlin request/response DTOs and `AgentSkillsClient.inspectBatch` / `installBatch`, retaining `StorageEndpoint.forCurrentHost` as the caller-owned routing boundary.
+- Added a Go HTTP regression test covering mixed successful and failed sources and selected-path installation.
+
+**Not complete yet:** the shared Settings UI still uses the existing single-source interaction; there is no host-evidence compatibility endpoint or compatibility UI yet. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. The Go test is added but not executed.
+
 ## Implementation sequence
 
-1. Extend the Go bridge with batch inspect/install requests and structured per-source/per-skill results, reusing the current single-source functions.
+1. [Partial] Extend the Go bridge with batch inspect/install requests and structured per-source results, reusing the current single-source functions. Per-skill diagnostics and UI aggregation remain.
 2. Add compatibility inspection on the execution host. Report actual agent executable/runtime presence and format support separately; do not infer provider authentication from executable presence.
-3. Add Kotlin DTOs and client methods with backward-compatible decoding.
+3. [Partial] Add Kotlin DTOs and client methods with backward-compatible decoding. UI integration remains.
 4. Upgrade the shared AgentSkillsPanel to multi-line source entry, aggregate selection, batch progress and partial-result reporting. Keep the current single-source flow working.
 5. Add a compatibility summary to each agent's Skills page, bound to the selected host.
 6. Add Go and Kotlin tests for mixed repositories, duplicate URLs, collisions, partial failures, disconnected targets, all five agent IDs and host routing.
