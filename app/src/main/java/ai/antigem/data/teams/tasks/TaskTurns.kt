@@ -154,7 +154,10 @@ object TaskTurns {
 
     private suspend fun reviewTurn(m: Member, t: TeamTask) {
         if (t.status != TaskStatus.REVIEW) return
-        val (row, session, _) = sessionFor(m, t, work = false) ?: return
+        val (row, session, _) = sessionFor(m, t, work = false) ?: run {
+            TaskEngine.failed(t, "reviewer ${m.name} could not start a review session")
+            return
+        }
         val notes = buildString {
             if (row.setupHash.isBlank()) {
                 appendLine("Your identity and rules (keep them for this whole chat):")
@@ -191,7 +194,7 @@ object TaskTurns {
         val verdict = out.text.removePrefix("[${m.name}]").trim()
         c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\"", sessionId = row.id)
         if (out.status == "done" && verdict.isNotBlank()) TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, verdict)
-        else TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, "PASS (the reviewer could not check: ${out.error ?: out.status})")
+        else TaskEngine.failed(c.db.task(t.id) ?: return, "review could not be completed: ${out.error ?: out.status}")
     }
 
     /** The brief card that opens a task (docs/teams/04-tasks.md § Flow). */
