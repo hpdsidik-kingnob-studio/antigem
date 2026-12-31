@@ -223,7 +223,7 @@ object TaskTurns {
     /** A done-when criterion explicitly requiring a check must be backed by a successful shell/tool command. */
     internal fun requiresVerificationCommand(doneWhen: String?): Boolean =
         doneWhen?.let {
-            Regex("""\\b(tests?|test suite|build passes|build succeeds|lint|type.?check|compile succeeds|ci passes|verification)\\b""",
+            Regex("""\b(tests?|test suite|build passes|build succeeds|lint|type.?check|compile succeeds|ci passes|verification)\b""",
                 RegexOption.IGNORE_CASE).containsMatchIn(it)
         } ?: false
 
