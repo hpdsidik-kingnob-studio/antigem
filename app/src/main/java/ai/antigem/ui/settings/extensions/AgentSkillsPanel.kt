@@ -407,7 +407,7 @@ private fun AgentSkillsContent(
                                         val ok = response.results.filter { it.success }
                                         val failed = response.results.filterNot { it.success }
                                         toast("Sumber berhasil: ${ok.size}; gagal: ${failed.size}. Skill terpasang: ${ok.sumOf { it.installed.size }}.")
-                                        if (failed.isNotEmpty()) batchError = failed.joinToString("\n") { "${it.source}: ${it.error ?: "gagal"}" }
+                                        if (failed.isNotEmpty()) batchError = failed.joinToString("\n") { "${it.source} (${it.paths.joinToString()}): ${it.error ?: "gagal"}" }
                                         batchFound = null
                                         batchText = ""
                                         batchPicked.clear()
@@ -522,7 +522,7 @@ private fun AgentSkillsContent(
                                                 append(L.settings.agentSkills.startANewChatToUseThem)
                                             }, ok = failed.isEmpty())
                                             if (failed.isNotEmpty()) {
-                                                toast(failed.joinToString("; ") { it.error ?: "Gagal memasang skill" }, ok = false)
+                                                toast(failed.joinToString("; ") { "${it.paths.joinToString()}: ${it.error ?: "Gagal memasang skill"}" }, ok = false)
                                             }
                                             found = null
                                             source = ""
