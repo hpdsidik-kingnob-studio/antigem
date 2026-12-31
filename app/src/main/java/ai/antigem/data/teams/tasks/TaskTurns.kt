@@ -262,7 +262,7 @@ object TaskTurns {
             .filter { call ->
                 call.id !in excludedToolCallIds && call.toolType == ToolType.BASH &&
                     call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0 && call.command.isNotBlank() && call.output.isNotBlank()
-            }.map { it.command.lowercase() }
+            }.map { it.command }
         fun matches(kind: String, command: String): Boolean {
             // Ignore output-only commands: printing the word "test" is not running a test.
             val segments = command.split(Regex("""&&|\\|\\||[;|]"""))
