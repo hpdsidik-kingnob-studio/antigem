@@ -389,7 +389,10 @@ func TestSkillCompatibilityRequirements(t *testing.T) {
 			t.Errorf("%s should accept a portable skill: ok=%v reason=%q", agent, ok, reason)
 		}
 	}
-	for _, agent := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
+	if ok, reason := skillCompatibility("claude", "review-helper", "", true); !ok || !strings.Contains(reason, "paragraf pertama") {
+		t.Errorf("Claude Code should load a skill without description using its body fallback: ok=%v reason=%q", ok, reason)
+	}
+	for _, agent := range []string{"codex", "agy", "opencode", "dsh"} {
 		ok, _ := skillCompatibility(agent, "review-helper", "", true)
 		if ok {
 			t.Errorf("%s should reject a skill without description", agent)
@@ -450,7 +453,8 @@ func TestInspectReturnsFiveAgentCompatibilityMatrix(t *testing.T) {
 		t.Fatalf("missing-name matrix: %+v", noName)
 	}
 	noDescription := byID["no-description"]
-	if noDescription.Compatible || len(noDescription.CompatibleAgents) != 0 || len(noDescription.IncompatibleAgents) != 5 {
+	if !noDescription.Compatible || !reflect.DeepEqual(noDescription.CompatibleAgents, []string{"claude"}) ||
+		!reflect.DeepEqual(noDescription.IncompatibleAgents, []string{"codex", "agy", "opencode", "dsh"}) {
 		t.Fatalf("missing-description matrix: %+v", noDescription)
 	}
 }
