@@ -105,6 +105,7 @@ data class AgentSkillsBatchInspectResponse(
 @Serializable
 data class AgentSkillsBatchInstallItem(
     val source: String = "",
+    val paths: List<String> = emptyList(),
     val success: Boolean = false,
     val error: String? = null,
     val installed: List<String> = emptyList(),
