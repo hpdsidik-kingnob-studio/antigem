@@ -114,6 +114,8 @@ object TaskTurns {
             append(if (t.routineId != null) ROUTINE_RULES else TASK_RULES)
         }
         val visible = if (first) "Task #${t.num}: ${t.title}" else "Task #${t.num}: news"
+        val beforeTurnToolCallIds = runCatching { session.messages() }.getOrDefault(emptyList())
+            .flatMap { it.toolCalls }.mapTo(hashSetOf()) { it.id }
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "on task #${t.num}")
         val out = try {
@@ -144,7 +146,7 @@ object TaskTurns {
             c.db.pendingLetters().any { l -> l.to == m.id && l.taskId == t.id && letters.none { it.id == l.id } } ->
                 TaskEngine.update(t.copy(status = TaskStatus.WAITING, note = "reading new reports"))
             out.status == "done" && out.text.isNotBlank() -> {
-                if (missingRequiredVerification(t.doneWhen, msgs)) {
+                if (missingRequiredVerification(t.doneWhen, msgs, beforeTurnToolCallIds)) {
                     TaskEngine.failed(t, "required verification was not observed: run the test/build/lint check and inspect its successful result before finishing")
                 } else {
                     TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
@@ -227,17 +229,25 @@ object TaskTurns {
                 RegexOption.IGNORE_CASE).containsMatchIn(it)
         } ?: false
 
-    internal fun hasSuccessfulVerificationCommand(msgs: List<ChatMessage>): Boolean =
+    internal fun hasSuccessfulVerificationCommand(
+        msgs: List<ChatMessage>,
+        excludedToolCallIds: Set<String> = emptySet()
+    ): Boolean =
         msgs.filter { it.role == MessageRole.ASSISTANT }
             .flatMap { it.toolCalls }
             .any { call ->
-                call.toolType == ToolType.BASH &&
+                call.id !in excludedToolCallIds &&
+                    call.toolType == ToolType.BASH &&
                     call.status.equals("SUCCESS", ignoreCase = true) &&
                     (call.exitCode ?: 0) == 0
             }
 
-    internal fun missingRequiredVerification(doneWhen: String?, msgs: List<ChatMessage>): Boolean =
-        requiresVerificationCommand(doneWhen) && !hasSuccessfulVerificationCommand(msgs)
+    internal fun missingRequiredVerification(
+        doneWhen: String?,
+        msgs: List<ChatMessage>,
+        excludedToolCallIds: Set<String> = emptySet()
+    ): Boolean =
+        requiresVerificationCommand(doneWhen) && !hasSuccessfulVerificationCommand(msgs, excludedToolCallIds)
 
     /** Count only successful, content-bearing read/inspection tools; writes and opaque tools are not review evidence. */
     internal fun inspectionToolCallIds(msgs: List<ChatMessage>): Set<String> =
