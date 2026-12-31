@@ -316,7 +316,7 @@ private fun AgentSkillsContent(
             Button(
                 onClick = {
                     val sources = batchText.lineSequence().map(::normalizeSkillSourceInput).filter { it.isNotEmpty() }.distinct()
-                    if (sources.isEmpty() || batchInspecting) return@Button
+                    if (!sources.any() || batchInspecting) return@Button
                     batchInspecting = true
                     batchFound = null
                     batchError = null
