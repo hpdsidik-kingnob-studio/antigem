@@ -6,6 +6,7 @@ import ai.antigem.data.teams.TaskStatus
 import ai.antigem.data.teams.TeamCore
 import ai.antigem.data.teams.TeamTask
 import ai.antigem.data.teams.tasks.TaskEngine
+import ai.antigem.data.teams.tasks.TaskTurns
 import org.json.JSONObject
 
 /** `team_task` (docs/teams/04-tasks.md): every task action a member has, checked against who it is and where it calls from. */
@@ -44,6 +45,9 @@ object TeamTaskTool {
                     "itself (it is posted as you write it), or with exactly NOTHING NEW.")
                 val summary = a.optString("summary").trim().ifEmpty { return TeamTools.refuse("Give a short summary of what you did.") }
                 if (c.db.tasks("parent = ?", arrayOf(t.id)).any { !it.settled }) return TeamTools.refuse("Tasks you handed out are still open: wait for their reports first.")
+                if (t.reviewer == null && TaskTurns.requiresVerificationCommand(t.doneWhen)) {
+                    return TeamTools.refuse("This task's done-when requires a verification check. Run the required test/build/lint command, inspect its successful result, then finish by giving your final summary without calling finish again.")
+                }
                 TaskEngine.ownerFinished(t, summary)
                 TeamTools.text(if (t.reviewer != null) "Sent for review to ${TaskEngine.nameOf(t.reviewer)}." else "Task #${t.num} is done.")
             }
