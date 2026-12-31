@@ -17,7 +17,7 @@ func (a *AgentSkills) SetRuntimeResolvers(resolvers map[string]RuntimeResolver) 
 type agentRuntimeCheck struct {
 	ID              string `json:"id"`
 	Status          string `json:"status"`
-	ExecutableFound bool   `json:"executable_found"`
+	RuntimeAvailable bool   `json:"runtime_available"`
 	Executable      string `json:"executable,omitempty"`
 	SkillFormat     string `json:"skill_format"`
 	Reason          string `json:"reason"`
@@ -54,13 +54,13 @@ func (a *AgentSkills) compatibility() []agentRuntimeCheck {
 		if resolver := a.runtimeResolvers[item.id]; resolver != nil {
 			path, status, reason := resolver()
 			check.Status, check.Reason = status, reason
-			check.ExecutableFound = status == "ready"
+			check.RuntimeAvailable = status == "ready"
 			if path != "" {
 				check.Executable = path
 			}
 		} else {
 			path, found := findAgentExecutable(item.command)
-			check.ExecutableFound = found
+			check.RuntimeAvailable = found
 			if found {
 				check.Status = "ready"
 				check.Executable = path
