@@ -19,13 +19,13 @@ func TestAgentCompatibilityReportsOnlyHostExecutables(t *testing.T) {
 		}
 	}
 	t.Setenv("PATH", binDir)
-	a := &AgentSkills{agyBin: func() string { return "agy" }}
+	a := &AgentSkills{home: t.TempDir(), agyBin: func() string { return "agy" }}
 	checks := a.compatibility()
 	if len(checks) != 5 {
 		t.Fatalf("got %d agent checks, want 5", len(checks))
 	}
 	for _, check := range checks {
-		if check.Status != "ready" || !check.RuntimeAvailable || check.SkillFormat != "SKILL.md" {
+		if check.Status != "ready" || !check.RuntimeAvailable || check.SkillFormat != "SKILL.md" || check.LoaderStatus != "documented" || check.SkillRoot == "" {
 			t.Errorf("%s: unexpected compatibility result: %+v", check.ID, check)
 		}
 		if check.Reason == "" {
@@ -38,7 +38,7 @@ func TestAgentCompatibilityMarksMissingCLIsSetupNeeded(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	a := &AgentSkills{agyBin: func() string { return "agy" }}
 	for _, check := range a.compatibility() {
-		if check.Status != "setup_needed" || check.RuntimeAvailable {
+		if check.Status != "setup_needed" || check.RuntimeAvailable || check.LoaderStatus != "unavailable" {
 			t.Errorf("%s: unexpected missing-runtime result: %+v", check.ID, check)
 		}
 	}
