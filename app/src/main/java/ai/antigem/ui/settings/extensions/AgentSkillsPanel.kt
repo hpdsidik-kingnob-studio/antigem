@@ -233,7 +233,7 @@ private fun AgentSkillsContent(
         AgentKind.DSH -> Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.settings.extensions.filter, keywords = "enabled disabled skills", page = "SKILLS")
         else -> Modifier
     }
-    ClaudeCard(importTag) {
+    ClaudeCard {
         ToolTarget(agent, project = null)
         Row(verticalAlignment = Alignment.CenterVertically) {
             PanelTitle("Kompatibilitas agent di host aktif")
@@ -263,7 +263,8 @@ private fun AgentSkillsContent(
         }
         if (compatibility == null) PanelHint("Memeriksa runtime pada host aktif…")
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    ClaudeCard(importTag) {
+    }
+    ClaudeCard {
         ToolTarget(agent, project = null)
         PanelTitle("Import banyak repository GitHub")
         PanelHint("Tempel beberapa URL atau owner/repo, satu sumber per baris. Skill dari semua sumber akan digabung untuk dipilih.")
@@ -378,6 +379,7 @@ private fun AgentSkillsContent(
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    }
     ClaudeCard(importTag) {
         ToolTarget(agent, project = null)
         PanelTitle(L.settings.agentSkills.addSkillsFromGithub)
