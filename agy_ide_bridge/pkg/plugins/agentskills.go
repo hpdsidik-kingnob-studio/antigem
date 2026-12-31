@@ -146,6 +146,11 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Agent   string   `json:"agent"`
 		Source  string   `json:"source"`
+		Sources []string `json:"sources"`
+		Items   []struct {
+			Source string   `json:"source"`
+			Paths  []string `json:"paths"`
+		} `json:"items"`
 		Paths   []string `json:"paths"`
 		Replace bool     `json:"replace"`
 		ID      string   `json:"id"`
@@ -156,6 +161,37 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch route {
+	case "/inspect-batch":
+		if len(body.Sources) == 0 || len(body.Sources) > 50 {
+			replyErr(w, errors.New("provide between 1 and 50 GitHub sources"))
+			return
+		}
+		results := make([]map[string]interface{}, 0, len(body.Sources))
+		for _, source := range body.Sources {
+			item := map[string]interface{}{"source": source}
+				res, err := a.inspect(source, body.Agent)
+				if err != nil {
+					item["success"], item["error"] = false, err.Error()
+				} else {
+					item["success"] = true
+					for k, v := range res { item[k] = v }
+				}
+				results = append(results, item)
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "results": results})
+	case "/install-batch":
+		if len(body.Items) == 0 || len(body.Items) > 50 {
+			replyErr(w, errors.New("provide between 1 and 50 install sources"))
+			return
+		}
+		results := make([]map[string]interface{}, 0, len(body.Items))
+		for _, item := range body.Items {
+			installed, replaced, err := a.install(body.Agent, item.Source, item.Paths, body.Replace)
+				result := map[string]interface{}{"source": item.Source, "installed": installed, "replaced": replaced, "success": err == nil}
+				if err != nil { result["error"] = err.Error() }
+				results = append(results, result)
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "results": results})
 	case "/inspect":
 		res, err := a.inspect(body.Source, body.Agent)
 		if err != nil {
