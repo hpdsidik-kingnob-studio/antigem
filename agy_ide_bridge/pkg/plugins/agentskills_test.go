@@ -456,7 +456,7 @@ func TestInspectReturnsFiveAgentCompatibilityMatrix(t *testing.T) {
 		t.Fatalf("missing-name matrix: %+v", noName)
 	}
 	noDescription := byID["no-description"]
-	if !noDescription.Compatible || !reflect.DeepEqual(noDescription.CompatibleAgents, []string{"claude"}) ||
+	if noDescription.Compatible || !reflect.DeepEqual(noDescription.CompatibleAgents, []string{"claude"}) ||
 		!reflect.DeepEqual(noDescription.IncompatibleAgents, []string{"codex", "agy", "opencode", "dsh"}) {
 		t.Fatalf("missing-description matrix: %+v", noDescription)
 	}
