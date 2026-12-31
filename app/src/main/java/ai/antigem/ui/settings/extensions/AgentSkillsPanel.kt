@@ -81,6 +81,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 private fun toast(msg: String, ok: Boolean = true) =
     AppToastHelper.showToast(msg, if (ok) ChatToastType.SUCCESS else ChatToastType.ERROR)
 
+/** Canonicalize common GitHub source spellings before duplicate inspection requests. */
+private fun normalizeSkillSourceInput(raw: String): String {
+    val value = raw.trim().substringBefore('#').substringBefore('?').trimEnd('/')
+    val bare = value.removePrefix("https://github.com/").removePrefix("http://github.com/")
+    val normalized = if (bare.matches(Regex("[^/\\s]+/[^/\\s]+(?:/(?:tree|blob)/.+)?"))) {
+        "https://github.com/$bare"
+    } else value
+    return normalized.removeSuffix(".git")
+}
+
 @Composable
 private fun PanelTitle(text: String) {
     Text(text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -282,7 +292,7 @@ private fun AgentSkillsContent(
         SettingsActions {
             Button(
                 onClick = {
-                    val sources = batchText.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    val sources = batchText.lineSequence().map(::normalizeSkillSourceInput).filter { it.isNotEmpty() }.distinct()
                     if (sources.isEmpty() || batchInspecting) return@Button
                     batchInspecting = true
                     batchFound = null
@@ -345,9 +355,12 @@ private fun AgentSkillsContent(
                     }
                 }
             }
-            val selectedItems = available.mapNotNull { item ->
-                val paths = item.skills.filter { batchPicked[item.source + "\n" + it.path] == true }.map { it.path }
-                if (paths.isEmpty()) null else item.source to paths
+            // One install item per skill means a replacement approval can never spill over
+            // onto a different, non-colliding skill from the same repository.
+            val selectedItems = available.flatMap { item ->
+                item.skills.filter { batchPicked[item.source + "\n" + it.path] == true }.map { skill ->
+                    Triple(item.source, listOf(skill.path), skill.exists && !skill.sameSource)
+                }
             }
             val hasCollision = available.any { item -> item.skills.any { batchPicked[item.source + "\n" + it.path] == true && it.exists && !it.sameSource } }
             SettingsActions {
@@ -356,7 +369,7 @@ private fun AgentSkillsContent(
                         val apply: () -> Unit = {
                             installing = true
                             scope.launch {
-                                endpoint.forCurrentHost { AgentSkillsClient.installBatch(agent, selectedItems, replace = hasCollision) }
+                                endpoint.forCurrentHost { AgentSkillsClient.installBatch(agent, selectedItems) }
                                     .onSuccess { response ->
                                         val ok = response.results.filter { it.success }
                                         val failed = response.results.filterNot { it.success }
@@ -456,7 +469,7 @@ private fun AgentSkillsContent(
                                 scope.launch {
                                     endpoint.forCurrentHost {
                                         AgentSkillsClient.install(agent, selectedSource, paths,
-                                            replace = collision || res.skills.any { it.path in paths && it.sameSource })
+                                            replace = collision)
                                     }.onSuccess { r ->
                                         val updated = r.replaced.size
                                         toast(buildString {
