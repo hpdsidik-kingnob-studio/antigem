@@ -1225,7 +1225,11 @@ var dshSkillNamePattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 // skillCompatibility checks discoverability requirements for the selected agent, not just file-format presence.
 func skillCompatibility(agent, name, description string, namePresent bool) (bool, string) {
 	if strings.TrimSpace(description) == "" {
-		return false, "SKILL.md belum memiliki description pada YAML frontmatter; agent tidak dapat menemukan skill secara otomatis."
+		if agent == "claude" {
+			// Claude Code still loads the skill and falls back to the first body paragraph for discovery.
+			return true, "Claude Code tetap dapat memuat skill; tanpa description, paragraf pertama isi SKILL.md dipakai sebagai petunjuk penggunaan."
+		}
+		return false, "SKILL.md belum memiliki description pada YAML frontmatter; loader agent ini memerlukannya untuk menemukan skill."
 	}
 	switch agent {
 	case "codex":
@@ -1240,7 +1244,7 @@ func skillCompatibility(agent, name, description string, namePresent bool) (bool
 			return false, "Nama skill DeepSeek Harness harus berupa kebab-case huruf kecil, angka, dan tanda hubung."
 		}
 	case "claude", "agy", "opencode":
-		// These loaders can derive the skill ID from the containing folder, but require a description to advertise it.
+		// These loaders can derive the skill ID from the containing folder.
 	default:
 		return false, "Target agent tidak dikenal."
 	}
