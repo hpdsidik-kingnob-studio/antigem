@@ -242,6 +242,7 @@ object TaskTurns {
         t.userWords?.let { appendLine("The user's original words: \"${it.take(800)}\"") }
         appendLine("Brief: ${t.brief}")
         t.doneWhen?.let { appendLine("Done when: $it") }
+        appendLine("SELF-CHECK BEFORE FINISHING: Compare the actual result against every brief and done-when criterion. Inspect the changed files and relevant tests. Run the tests, build, lint, or other checks required by the criteria; inspect their exit status and output, fix failures, and rerun the checks. In your finish summary, distinguish checks that passed from checks not run or blocked. Never claim a check passed unless you observed its successful result.")
         t.reviewer?.let { appendLine("${TaskEngine.nameOf(it)} reviews it before it counts as done.") }
         c.teams.value.firstOrNull { it.id == t.team }?.folder?.let { appendLine("Work in: $it") }
     }
