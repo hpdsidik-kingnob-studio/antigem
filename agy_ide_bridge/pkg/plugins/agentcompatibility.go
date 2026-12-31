@@ -31,12 +31,16 @@ func findAgentExecutable(candidate string) (string, bool) {
 // compatibility is evaluated by the bridge, so the result belongs to the selected host,
 // not the Android/desktop surface displaying Settings.
 func (a *AgentSkills) compatibility() []agentRuntimeCheck {
+	agyCommand := ""
+	if a.agyBin != nil {
+		agyCommand = a.agyBin()
+	}
 	candidates := []struct {
 		id, command string
 	}{
 		{id: "claude", command: "claude"},
 		{id: "codex", command: "codex"},
-		{id: "agy", command: a.agyBin()},
+		{id: "agy", command: agyCommand},
 		{id: "opencode", command: "opencode"},
 		{id: "dsh", command: "dsh"},
 	}
