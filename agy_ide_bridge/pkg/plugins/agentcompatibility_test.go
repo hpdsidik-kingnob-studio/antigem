@@ -25,7 +25,7 @@ func TestAgentCompatibilityReportsOnlyHostExecutables(t *testing.T) {
 		t.Fatalf("got %d agent checks, want 5", len(checks))
 	}
 	for _, check := range checks {
-		if check.Status != "ready" || !check.ExecutableFound || check.SkillFormat != "SKILL.md" {
+		if check.Status != "ready" || !check.RuntimeAvailable || check.SkillFormat != "SKILL.md" {
 			t.Errorf("%s: unexpected compatibility result: %+v", check.ID, check)
 		}
 		if check.Reason == "" {
@@ -38,8 +38,27 @@ func TestAgentCompatibilityMarksMissingCLIsSetupNeeded(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	a := &AgentSkills{agyBin: func() string { return "agy" }}
 	for _, check := range a.compatibility() {
-		if check.Status != "setup_needed" || check.ExecutableFound {
+		if check.Status != "setup_needed" || check.RuntimeAvailable {
 			t.Errorf("%s: unexpected missing-runtime result: %+v", check.ID, check)
 		}
 	}
+}
+
+func TestAgentCompatibilityHonorsManagerDisabledState(t *testing.T) {
+	a := &AgentSkills{}
+	a.SetRuntimeResolvers(map[string]RuntimeResolver{
+		"claude": func() (string, string, string) {
+			return "", "unavailable", "Claude Code dinonaktifkan."
+		},
+	})
+	checks := a.compatibility()
+	for _, check := range checks {
+		if check.ID == "claude" {
+			if check.Status != "unavailable" || check.RuntimeAvailable {
+				t.Fatalf("disabled agent should be unavailable: %+v", check)
+			}
+			return
+		}
+	}
+	t.Fatal("Claude Code compatibility result missing")
 }
