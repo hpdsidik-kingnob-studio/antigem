@@ -224,7 +224,7 @@ private fun AgentSkillsContent(
                 .onSuccess { res ->
                     found = res
                     picked.clear()
-                    res.skills.forEach { picked[it.path] = true }
+                    res.skills.forEach { picked[it.path] = it.compatible }
                     // no skills, and no plugin this agent's Plugins page can take: an AI agent can set it up
                     if (res.skills.isEmpty() && pluginHint(agent, res.pluginKinds) == null) aiSetup = text to L.settings.agentSkills.itHasNoSkillsNoFolder
                 }
@@ -315,7 +315,7 @@ private fun AgentSkillsContent(
                                 batchFound = result
                                 batchPicked.clear()
                                 result.results.filter { it.success }.forEach { item ->
-                                    item.skills.forEach { skill -> batchPicked[item.source + "\n" + skill.path] = true }
+                                    item.skills.forEach { skill -> batchPicked[item.source + "\n" + skill.path] = skill.compatible }
                                 }
                             }
                             .onFailure { batchError = it.message ?: L.settings.agentSkills.couldNotReadTheRepository }
