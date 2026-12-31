@@ -35,6 +35,10 @@ class TaskTurnsReviewEvidenceTest {
         assertFalse(TaskTurns.hasSuccessfulVerificationCommand(listOf(failed), "tests pass"))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(failed)))
         assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(success)))
+        val emptyOutput = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew test", status = "SUCCESS", exitCode = 0, output = "")
+        ))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(emptyOutput)))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(success), setOf(success.toolCalls.single().id)))
         assertFalse(TaskTurns.missingRequiredVerification("write documentation", listOf(failed)))
 
