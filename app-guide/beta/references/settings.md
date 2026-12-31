@@ -175,6 +175,7 @@ Pick skills from any repository; update or remove the ones you added
 - Refresh
 - Skill scope (search terms: skill global project workspace all)
 - Add skills from GitHub — Pick skills from any repository; update or remove the ones you added (search terms: repository install skill update remove)
+- Bulk GitHub import — Paste multiple repository or skill-folder links, inspect the results together, select individual skills and install them on the currently selected host. Duplicate URL spellings are consolidated. Replacing a different skill requires confirmation for that skill.
 
 ## Settings → Agents → Antigravity → Voice calls
 The Voice call tile and shortcut, and the floating call window
@@ -255,6 +256,7 @@ OpenRouter, Kimi and other Anthropic-compatible APIs
 ## Settings → Agents → Claude Code → Skills
 Add skills from GitHub, update or remove them
 - Add skills from GitHub (search terms: repository import)
+- Bulk GitHub import — Paste multiple repository or skill-folder links, inspect the results together, select individual skills and install them on the currently selected host. Duplicate URL spellings are consolidated. Replacing a different skill requires confirmation for that skill.
 - Filter skills (search terms: enabled disabled skills)
 
 ## Settings → Agents → Codex
@@ -317,6 +319,7 @@ Other OpenAI-compatible APIs (Sail, OpenRouter, local servers) for Codex chats
 ## Settings → Agents → Codex → Skills
 Add skills from GitHub, update or remove them
 - Add skills from GitHub (search terms: repository import)
+- Bulk GitHub import — Paste multiple repository or skill-folder links, inspect the results together, select individual skills and install them on the currently selected host. Duplicate URL spellings are consolidated. Replacing a different skill requires confirmation for that skill.
 - Filter skills (search terms: enabled disabled skills)
 
 ## Settings → Agents → Codex → Usage limits
@@ -384,6 +387,7 @@ API keys, your own endpoints, the default model
 ## Settings → Agents → DeepSeek Harness → Skills
 Add skills from GitHub, update or turn them off
 - Add skills from GitHub (search terms: repository import)
+- Bulk GitHub import — Paste multiple repository or skill-folder links, inspect the results together, select individual skills and install them on the currently selected host. Duplicate URL spellings are consolidated. Replacing a different skill requires confirmation for that skill.
 - Filter skills (search terms: enabled disabled skills)
 
 ## Settings → Agents → Design reviews (EGM)
@@ -531,6 +535,7 @@ Sign in or add an API key, or add any OpenAI- or Anthropic-compatible API manual
 ## Settings → Agents → OpenCode → Skills
 Add skills from GitHub, update or remove them
 - Add skills from GitHub (search terms: repository import)
+- Bulk GitHub import — Paste multiple repository or skill-folder links, inspect the results together, select individual skills and install them on the currently selected host. Duplicate URL spellings are consolidated. Replacing a different skill requires confirmation for that skill.
 - Filter skills (search terms: enabled disabled skills)
 
 ## Settings → Appearance
