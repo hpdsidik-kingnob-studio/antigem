@@ -123,6 +123,8 @@ data class AgentRuntimeCompatibility(
     @SerialName("runtime_available") val runtimeAvailable: Boolean = false,
     val executable: String? = null,
     @SerialName("skill_format") val skillFormat: String = "",
+    @SerialName("skill_root") val skillRoot: String = "",
+    @SerialName("loader_status") val loaderStatus: String = "",
     val reason: String = ""
 )
 
