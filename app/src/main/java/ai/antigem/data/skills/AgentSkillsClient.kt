@@ -218,18 +218,17 @@ object AgentSkillsClient {
     /** Installs selected skill folders from several sources, preserving per-source partial results. */
     suspend fun installBatch(
         agent: AgentKind,
-        items: List<Pair<String, List<String>>>,
-        replace: Boolean
+        items: List<Triple<String, List<String>, Boolean>>
     ): Result<AgentSkillsBatchInstallResponse> = runCatching {
         require(items.isNotEmpty() && items.size <= 50) { "Pilih 1–50 sumber GitHub." }
         val res: AgentSkillsBatchInstallResponse = post("/install-batch", buildJsonObject {
             put("agent", agentId(agent))
-            put("replace", replace)
             put("items", kotlinx.serialization.json.buildJsonArray {
-                items.forEach { (source, paths) ->
+                items.forEach { (source, paths, replace) ->
                     add(buildJsonObject {
                         put("source", source)
                         put("paths", JsonArray(paths.map { JsonPrimitive(it) }))
+                        put("replace", replace)
                     })
                 }
             })
