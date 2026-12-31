@@ -46,6 +46,18 @@ class TaskTurnsReviewEvidenceTest {
             ToolCall(toolType = ToolType.BASH, command = "echo hello", status = "SUCCESS", exitCode = 0, output = "hello")
         ))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(unrelated)))
+        val printedWord = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "echo test", status = "SUCCESS", exitCode = 0, output = "test")
+        ))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(printedWord)))
+        val gradleTestTask = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew testDebugUnitTest", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
+        ))
+        assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(gradleTestTask)))
+        val misleadingTaskName = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew cleanTestData", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
+        ))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(misleadingTaskName)))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass and build succeeds", listOf(success)))
         val build = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
             ToolCall(toolType = ToolType.BASH, command = "./gradlew assembleDebug", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
