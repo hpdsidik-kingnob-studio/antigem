@@ -91,6 +91,15 @@ private fun agentName(agent: AgentKind): String = when (agent) {
     else -> agent.name
 }
 
+private fun agentName(id: String): String = when (id) {
+    "claude" -> "Claude Code"
+    "codex" -> "Codex"
+    "agy" -> "Antigravity"
+    "opencode" -> "OpenCode"
+    "dsh" -> "DeepSeek Harness"
+    else -> id
+}
+
 private fun normalizeSkillSourceInput(raw: String): String {
     val value = raw.trim().substringBefore('#').substringBefore('?').trimEnd('/')
     val bare = value.removePrefix("https://github.com/").removePrefix("http://github.com/")
@@ -366,6 +375,8 @@ private fun AgentSkillsContent(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                                Text("Bisa dipakai: ${skill.compatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = accent)
+                                Text("Belum cocok: ${skill.incompatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = QuotaAmber)
                                 skill.compatibilityReason?.takeIf { !skill.compatible && it.isNotBlank() }?.let { PanelHint(it) }
                                 Text(skill.path.ifBlank { L.settings.agentSkills.theWholeRepository }, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                                 if (skill.exists && !skill.sameSource) Text("Nama skill bentrok: perlu konfirmasi penggantian", color = QuotaAmber, fontSize = 10.5.sp)
@@ -472,6 +483,8 @@ private fun AgentSkillsContent(
                                 if (s.compatible) "Kompatibel dengan ${agentName(agent)}" else "Belum kompatibel dengan ${agentName(agent)}",
                                 color = if (s.compatible) accent else QuotaAmber, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold
                             )
+                            Text("Bisa dipakai: ${s.compatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = accent)
+                            Text("Belum cocok: ${s.incompatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = QuotaAmber)
                             s.compatibilityReason?.takeIf { !s.compatible && it.isNotBlank() }?.let { PanelHint(it) }
                             Text(s.path.ifBlank { L.settings.agentSkills.theWholeRepository } + if (s.id != s.path.substringAfterLast('/')) "  →  ${s.id}" else "",
                                 fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
