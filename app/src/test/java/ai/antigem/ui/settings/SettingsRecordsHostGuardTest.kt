@@ -23,7 +23,7 @@ class SettingsRecordsHostGuardTest {
     @Test
     fun rejectsResultWhenHostChangesDuringRequest() = runBlocking {
         var current = true
-        val result = executeForCurrentHost(
+        val result = executeForCurrentHost<String>(
             isCurrent = { current },
             request = {
                 current = false
@@ -37,7 +37,7 @@ class SettingsRecordsHostGuardTest {
 
     @Test
     fun returnsResponseWhenHostRemainsStable() = runBlocking {
-        val result = executeForCurrentHost(
+        val result = executeForCurrentHost<String>(
             isCurrent = { true },
             request = { Result.success("selected host") }
         )
@@ -48,7 +48,7 @@ class SettingsRecordsHostGuardTest {
     @Test
     fun preservesRequestFailureWhenHostRemainsStable() = runBlocking {
         val failure = IllegalArgumentException("bridge offline")
-        val result = executeForCurrentHost(
+        val result = executeForCurrentHost<String>(
             isCurrent = { true },
             request = { Result.failure(failure) }
         )
