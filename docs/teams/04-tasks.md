@@ -72,9 +72,11 @@ turn now if you need it." The requester's task (or chat place) shows "waiting on
    and owners of big tasks), ask its requester (`task ask`), or block (`task block` with a reason).
 3. **Finish.** `task finish(summary, artifacts?)`, or a final reply without the tool (the core takes the final words).
    Evidence is collected by code.
-4. **Review** if set: the reviewer gets a review letter with the brief, done-when, evidence and the owner's words; answers
-   PASS or ISSUES (list). ISSUES → back to the owner once more with the list (≤ 2 rounds), then done with "review
-   issues left" noted.
+4. **Review** if set: the reviewer gets a review letter with the brief, done-when, evidence and the owner's words; it
+   must inspect the current work using at least one tool call in that review turn before PASS can be accepted. A PASS
+   without a new inspection tool call fails the task; unavailable or failed review sessions also fail rather than count
+   as verified. Earlier tool calls in the review session do not count. ISSUES → back to the owner once more with the list
+   (≤ 2 rounds), then done with "review issues left" noted.
 5. **Report.** When **every** task a requester handed out under the same place has settled, the requester gets **one**
    `report` letter with all results. A user requester gets the report as a task card update in the chat where they asked
    (06-notifications.md decides if it also notifies).
