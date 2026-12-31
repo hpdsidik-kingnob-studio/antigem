@@ -60,6 +60,7 @@ import androidx.compose.ui.window.DialogProperties
 import ai.antigem.data.skills.AgentSkillDto
 import ai.antigem.data.skills.AgentSkillsClient
 import ai.antigem.data.skills.AgentSkillsBatchInspectResponse
+import ai.antigem.data.skills.AgentCompatibilityResponse
 import ai.antigem.data.skills.RepoSkillsInspectResponse
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.theme.QuotaAmber
@@ -133,6 +134,7 @@ private fun AgentSkillsContent(
     var source by remember { mutableStateOf("") }
     var batchText by rememberSaveable { mutableStateOf("") }
     var batchFound by remember { mutableStateOf<AgentSkillsBatchInspectResponse?>(null) }
+    var compatibility by remember { mutableStateOf<AgentCompatibilityResponse?>(null) }
     var batchInspecting by remember { mutableStateOf(false) }
     var batchError by remember { mutableStateOf<String?>(null) }
     val batchPicked = remember { mutableStateMapOf<String, Boolean>() }
@@ -163,6 +165,8 @@ private fun AgentSkillsContent(
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             result.onSuccess { skills = it.skills; dir = it.dir; loadError = null }
                 .onFailure { loadError = it.message ?: L.settings.agentSkills.couldNotListTheSkills }
+            endpoint.forCurrentHost { AgentSkillsClient.compatibility() }
+                .onSuccess { compatibility = it }
         } finally {
             loading = false
         }
@@ -229,6 +233,36 @@ private fun AgentSkillsContent(
         AgentKind.DSH -> Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.settings.extensions.filter, keywords = "enabled disabled skills", page = "SKILLS")
         else -> Modifier
     }
+    ClaudeCard(importTag) {
+        ToolTarget(agent, project = null)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PanelTitle("Kompatibilitas agent di host aktif")
+            Spacer(Modifier.weight(1f))
+            RefreshIconButton(loading) { scope.launch { reload() } }
+        }
+        PanelHint("Pemeriksaan ini hanya memastikan CLI ditemukan pada host terpilih. Status login/provider tidak diperiksa.")
+        compatibility?.agents?.forEach { check ->
+            val agentName = when (check.id) {
+                "claude" -> "Claude Code"
+                "codex" -> "Codex"
+                "agy" -> "Antigravity"
+                "opencode" -> "OpenCode"
+                "dsh" -> "DeepSeek Harness"
+                else -> check.id
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
+                Text(agentName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(
+                    if (check.status == "ready") "Ready" else "Setup needed",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (check.status == "ready") accent else QuotaAmber
+                )
+            }
+            PanelHint(check.reason)
+        }
+        if (compatibility == null) PanelHint("Memeriksa runtime pada host aktif…")
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
     ClaudeCard(importTag) {
         ToolTarget(agent, project = null)
         PanelTitle("Import banyak repository GitHub")
