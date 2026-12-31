@@ -205,7 +205,7 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if replaced == nil {
 				replaced = []string{}
 			}
-			result := map[string]interface{}{"source": item.Source, "installed": installed, "replaced": replaced, "success": err == nil}
+			result := map[string]interface{}{"source": item.Source, "paths": item.Paths, "installed": installed, "replaced": replaced, "success": err == nil}
 			if err != nil {
 				result["error"] = err.Error()
 			}
