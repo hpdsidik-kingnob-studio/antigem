@@ -78,7 +78,7 @@ The first backend increment is now on the feature branch:
 - Expanded the host compatibility endpoint to report the documented loader root and loader evidence separately from runtime presence. Disabled agents remain unavailable. This still does not prove provider authentication or live activation.
 - Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
-**Remaining:** runtime checks and documented loader roots are now distinct, and skill metadata is checked per target agent. The bridge does not yet probe exact CLI/loader versions or verify activation by asking each agent to list/load a test skill. Provider authentication remains out of scope. The UI clears old results when the selected host changes. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
+**Remaining:** runtime checks and documented loader roots are now distinct, and skill metadata is checked per target agent. The bridge now displays detected CLI versions when a version command succeeds, but does not yet map them to verified loader-version thresholds or verify activation by asking each agent to list/load a test skill. Provider authentication remains out of scope. The UI clears old results when the selected host changes. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
 
 ## Implementation sequence
 
