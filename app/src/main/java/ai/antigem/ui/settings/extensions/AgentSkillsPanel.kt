@@ -160,6 +160,7 @@ private fun AgentSkillsContent(
 
     suspend fun reload() {
         loading = true
+        compatibility = null // do not show a previous host's status while the selected endpoint changes
         try {
             val result = endpoint.forCurrentHost { AgentSkillsClient.list(agent) }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
