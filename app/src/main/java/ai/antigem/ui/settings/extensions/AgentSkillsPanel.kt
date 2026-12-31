@@ -468,6 +468,11 @@ private fun AgentSkillsContent(
                             Text(s.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             if (s.description.isNotBlank()) Text(s.description, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                            Text(
+                                if (s.compatible) "Kompatibel dengan ${agentName(agent)}" else "Belum kompatibel dengan ${agentName(agent)}",
+                                color = if (s.compatible) accent else QuotaAmber, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            s.compatibilityReason?.takeIf { !s.compatible && it.isNotBlank() }?.let { PanelHint(it) }
                             Text(s.path.ifBlank { L.settings.agentSkills.theWholeRepository } + if (s.id != s.path.substringAfterLast('/')) "  →  ${s.id}" else "",
                                 fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
                             when {
@@ -481,29 +486,37 @@ private fun AgentSkillsContent(
                 SettingsActions {
                     Button(
                         onClick = {
-                            val paths = res.skills.filter { picked[it.path] == true }.map { it.path }
+                            val selectedSkills = res.skills.filter { picked[it.path] == true }
                             val selectedSource = source.trim()
-                            val collision = res.skills.any { it.path in paths && it.exists && !it.sameSource }
+                            val collision = selectedSkills.any { it.exists && !it.sameSource }
+                            val selectedItems = selectedSkills.map { skill ->
+                                Triple(selectedSource, listOf(skill.path), skill.exists && !skill.sameSource)
+                            }
                             val apply: () -> Unit = {
                                 installing = true
                                 scope.launch {
-                                    endpoint.forCurrentHost {
-                                        AgentSkillsClient.install(agent, selectedSource, paths,
-                                            replace = collision)
-                                    }.onSuccess { r ->
-                                        val updated = r.replaced.size
-                                        toast(buildString {
-                                            append(L.settings.agentSkills.addedSkills(r.installed.size))
-                                            if (updated > 0) append(L.settings.agentSkills.countReplaced(updated))
-                                            append(L.settings.agentSkills.startANewChatToUseThem)
-                                        })
-                                        found = null
-                                        source = ""
-                                        reload()
-                                    }.onFailure { e ->
-                                        toast(e.message ?: L.settings.agentSkills.couldNotAddTheSkills, ok = false)
-                                        aiSetup = source.trim() to (e.message ?: L.settings.agentSkills.addingTheSkillsFailed)
-                                    }
+                                    endpoint.forCurrentHost { AgentSkillsClient.installBatch(agent, selectedItems) }
+                                        .onSuccess { response ->
+                                            val ok = response.results.filter { it.success }
+                                            val failed = response.results.filterNot { it.success }
+                                            val installedCount = ok.sumOf { it.installed.size }
+                                            val replacedCount = ok.sumOf { it.replaced.size }
+                                            toast(buildString {
+                                                append(L.settings.agentSkills.addedSkills(installedCount))
+                                                if (replacedCount > 0) append(L.settings.agentSkills.countReplaced(replacedCount))
+                                                append(L.settings.agentSkills.startANewChatToUseThem)
+                                            }, ok = failed.isEmpty())
+                                            if (failed.isNotEmpty()) {
+                                                toast(failed.joinToString("; ") { it.error ?: "Gagal memasang skill" }, ok = false)
+                                            }
+                                            found = null
+                                            source = ""
+                                            reload()
+                                        }
+                                        .onFailure { e ->
+                                            toast(e.message ?: L.settings.agentSkills.couldNotAddTheSkills, ok = false)
+                                            aiSetup = source.trim() to (e.message ?: L.settings.agentSkills.addingTheSkillsFailed)
+                                        }
                                     installing = false
                                 }
                             }
