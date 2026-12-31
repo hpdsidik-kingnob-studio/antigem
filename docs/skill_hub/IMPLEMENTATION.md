@@ -62,9 +62,9 @@ All reads and writes must use the selected `StorageEndpoint` and the bridge runn
 The first backend increment is now on the feature branch:
 
 - Added `POST /api/agent-skills/inspect-batch` with independent per-source success/error results and a 1–50 source bound.
-- Added `POST /api/agent-skills/install-batch` with independent per-source install results; a failed source does not prevent later sources from being attempted.
+- Added `POST /api/agent-skills/install-batch` with independent per-skill install results (up to 300 selected skills); a failed skill does not prevent later skills from being attempted.
 - Added Kotlin request/response DTOs and `AgentSkillsClient.inspectBatch` / `installBatch`, retaining `StorageEndpoint.forCurrentHost` as the caller-owned routing boundary.
-- Added Go regression tests covering mixed successful and failed batch sources, selected-path installation, host executable detection, missing runtimes and disabled-agent state.
+- Added Go regression tests covering mixed successful and failed batch sources, selected-path installation, per-skill replacement consent, host executable detection, missing runtimes and disabled-agent state.
 - Added a multi-line GitHub source input to the shared Skills panel, canonical URL normalization/de-duplication, aggregate skill selection, collision warnings/confirmation, batch installation and per-source/per-skill partial-result reporting.
 - Scoped replacement consent to each selected skill in bulk installs; same-source updates remain allowed without treating them as a different-skill collision. Bulk install accepts up to the existing 300-skill repository ceiling.
 - Added a bridge compatibility endpoint that uses the active host managers to resolve Claude Code, Codex and OpenCode binaries, checks Antigravity through its configured binary path, and asks the DeepSeek Harness manager whether its managed installation exists. Disabled agents are reported as unavailable. The result explicitly does not claim provider authentication.
