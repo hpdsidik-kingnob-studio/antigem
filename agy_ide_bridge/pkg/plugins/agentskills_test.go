@@ -538,3 +538,27 @@ func TestToggleClaudeAndAgySkills(t *testing.T) {
 		t.Fatalf("agy plugin: %v", got)
 	}
 }
+
+func TestAgentSkillsHonorCustomSkillRoots(t *testing.T) {
+	a, home := newTestSkills(t, nil)
+	claudeHome := filepath.Join(home, "claude-config")
+	xdgHome := filepath.Join(home, "xdg-config")
+	dshHome := filepath.Join(home, "dsh-home")
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeHome)
+	t.Setenv("XDG_CONFIG_HOME", xdgHome)
+	t.Setenv("DSH_HOME", dshHome)
+
+	want := map[string]string{
+		"claude": filepath.Join(claudeHome, "skills"),
+		"codex": filepath.Join(home, ".agents", "skills"),
+		"agy": filepath.Join(home, ".gemini", "config", "skills"),
+		"opencode": filepath.Join(xdgHome, "opencode", "skills"),
+		"dsh": filepath.Join(dshHome, "skills"),
+	}
+	for agent, expected := range want {
+		got, err := a.skillsDir(agent)
+		if err != nil || got != expected {
+			t.Errorf("%s custom root = %q, %v; want %q", agent, got, err, expected)
+		}
+	}
+}
