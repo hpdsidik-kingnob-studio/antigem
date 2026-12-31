@@ -355,3 +355,6 @@ Batch install outcomes now echo the selected repository paths for each item. The
 ### 2027-01-01 · Skill Hub Kotlin DTO coverage
 
 Added JVM unit tests for decoding the five-agent runtime compatibility response, batch install per-skill paths and partial failures, plus default handling when older bridge responses omit the new paths field. These tests are authored but not executed. Host-routing, URL-normalization and disconnected-target integration coverage remain outstanding.
+### 2027-01-01 · Skill Hub automated validation workflow
+
+Added `.github/workflows/skill-hub-validation.yml` on the feature branch. It runs the Go plugin/skill package tests and the focused Kotlin JVM DTO test on pushes to this feature branch and matching pull-request changes. The Kotlin job provisions JDK 21 and Android compile SDK/NDK; it does not install or launch an app, APK or emulator. Workflow results are still pending after the workflow-file commit.
