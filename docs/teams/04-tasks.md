@@ -76,7 +76,7 @@ turn now if you need it." The requester's task (or chat place) shows "waiting on
    must inspect the current work using at least one tool call in that review turn before PASS can be accepted. A PASS
    without a new inspection tool call fails the task; unavailable or failed review sessions also fail rather than count
    as verified. Earlier tool calls in the review session do not count. ISSUES → back to the owner once more with the list
-   (≤ 2 rounds), then done with "review issues left" noted.
+   (≤ 2 rounds), then done with "review issues left" noted and the task fails after the rework limit.
 5. **Report.** When **every** task a requester handed out under the same place has settled, the requester gets **one**
    `report` letter with all results. A user requester gets the report as a task card update in the chat where they asked
    (06-notifications.md decides if it also notifies).
