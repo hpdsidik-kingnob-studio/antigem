@@ -21,7 +21,8 @@ Deliver one cross-agent skill management workflow for the five supported runtime
 - Normalize and de-duplicate URLs before requests.
 - Inspect all sources and show each source's discovered skills, source path, description, collision state and validation result.
 - Support select-all/select-none per source and across all sources.
-- Install the selected skills in one batch for the currently selected agent and host.
+- Normalize common GitHub URL spellings (including bare owner/repo versus github.com URLs), remove query/fragment noise, and de-duplicate before inspection.
+- Install selected skills in one batch for the currently selected agent and host; each selected skill gets its own replacement authorization so one collision cannot authorize replacing a neighbor.
 - Keep per-source and per-skill outcomes. One failed source must not hide successful installs from other sources.
 - Require explicit replacement confirmation for a different skill using the same destination ID.
 - Preserve source provenance for update checks. Never overwrite a user-created skill without confirmation.
@@ -64,7 +65,8 @@ The first backend increment is now on the feature branch:
 - Added `POST /api/agent-skills/install-batch` with independent per-source install results; a failed source does not prevent later sources from being attempted.
 - Added Kotlin request/response DTOs and `AgentSkillsClient.inspectBatch` / `installBatch`, retaining `StorageEndpoint.forCurrentHost` as the caller-owned routing boundary.
 - Added Go regression tests covering mixed successful and failed batch sources, selected-path installation, host executable detection, missing runtimes and disabled-agent state.
-- Added a multi-line GitHub source input to the shared Skills panel, aggregate skill selection, collision warnings/confirmation, batch installation and per-source partial-result reporting.
+- Added a multi-line GitHub source input to the shared Skills panel, canonical URL normalization/de-duplication, aggregate skill selection, collision warnings/confirmation, batch installation and per-source/per-skill partial-result reporting.
+- Scoped replacement consent to each selected skill in bulk installs; same-source updates remain allowed without treating them as a different-skill collision. Bulk install accepts up to the existing 300-skill repository ceiling.
 - Added a bridge compatibility endpoint that uses the active host managers to resolve Claude Code, Codex and OpenCode binaries, checks Antigravity through its configured binary path, and asks the DeepSeek Harness manager whether its managed installation exists. Disabled agents are reported as unavailable. The result explicitly does not claim provider authentication.
 - Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
@@ -75,7 +77,7 @@ The first backend increment is now on the feature branch:
 1. [Done] Extend the Go bridge with batch inspect/install requests and structured per-source results, reusing the current single-source functions.
 2. [Partial] Inspect runtime availability on the execution host using each manager's binary/install resolution and disabled state. Next: report deeper loader capability separately; do not infer provider authentication from executable presence.
 3. [Done] Add Kotlin DTOs and client methods with backward-compatible decoding.
-4. [Done] Upgrade the shared AgentSkillsPanel to multi-line source entry, aggregate selection, batch install and partial-result reporting. Keep the current single-source flow working.
+4. [Done] Upgrade the shared AgentSkillsPanel to multi-line source entry, URL normalization/de-duplication, aggregate selection, per-skill replacement confirmation, batch install and partial-result reporting. Keep the current single-source flow working.
 5. [Done, initial] Add a compatibility summary to the shared Skills page, bound to the selected host. Evidence depth still needs improvement.
 6. [Partial] Add Go tests for mixed repositories, selected paths, runtime detection and disabled-agent state. Still needed: Kotlin tests for DTOs/host routing, duplicate-source normalization, collision behavior and disconnected targets.
 7. Update the user guide and phase 25 migration record after implementation.
