@@ -137,11 +137,12 @@ object TaskEngine {
         // A reviewer that could not inspect the work must never produce a PASS.
         // Keep the task's completion visible, but label it explicitly as unverified.
         val reviewUnavailable = text.startsWith("PASS (the reviewer could not check")
+        val unavailableReason = text.removePrefix("PASS (the reviewer could not check:").trim().trimEnd(')').take(120)
         val pass = !reviewUnavailable && text.trim().trimStart('*', '#', ' ').uppercase().startsWith("PASS")
         if (!reviewUnavailable) ai.antigem.data.teams.growth.Growth.onReview(t, reviewer, pass, text)
         when {
             reviewUnavailable -> {
-                update(t.copy(status = TaskStatus.DONE, note = "review unavailable; completion not verified: ${text.removePrefix("PASS (the reviewer could not check:").trim().trimEnd(')') .take(120)}", doneAt = now()))
+                update(t.copy(status = TaskStatus.DONE, note = "review unavailable; completion not verified: $unavailableReason", doneAt = now()))
                 settle(c.db.task(t.id)!!)
             }
             pass -> {
