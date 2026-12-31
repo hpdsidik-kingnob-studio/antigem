@@ -59,6 +59,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ai.antigem.data.skills.AgentSkillDto
 import ai.antigem.data.skills.AgentSkillsClient
+import ai.antigem.data.skills.normalizeSkillSourceInput
 import ai.antigem.data.skills.AgentSkillsBatchInspectResponse
 import ai.antigem.data.skills.AgentCompatibilityResponse
 import ai.antigem.data.skills.RepoSkillsInspectResponse
@@ -98,16 +99,6 @@ private fun agentName(id: String): String = when (id) {
     "opencode" -> "OpenCode"
     "dsh" -> "DeepSeek Harness"
     else -> id
-}
-
-/** Canonicalize common GitHub source spellings before duplicate inspection requests. */
-private fun normalizeSkillSourceInput(raw: String): String {
-    val value = raw.trim().substringBefore('#').substringBefore('?').trimEnd('/')
-    val bare = value.removePrefix("https://github.com/").removePrefix("http://github.com/")
-    val normalized = if (bare.matches(Regex("[^/\\s]+/[^/\\s]+(?:/(?:tree|blob)/.+)?"))) {
-        "https://github.com/$bare"
-    } else value
-    return normalized.removeSuffix(".git")
 }
 
 @Composable
