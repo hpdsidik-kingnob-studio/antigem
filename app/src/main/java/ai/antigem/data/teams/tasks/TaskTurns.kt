@@ -272,7 +272,8 @@ object TaskTurns {
                     false
                 } else {
                     fun exact(vararg values: String) = tokens.any { it.equalsAny(values) }
-                    fun gradleTask(prefix: String) = tokens.any { token ->
+                    fun gradleTask(prefix: String) = tokens.any { raw ->
+                        val token = raw.substringAfterLast(':')
                         token.startsWith(prefix, ignoreCase = true) && token.length > prefix.length &&
                             token[prefix.length].isUpperCase()
                     }
