@@ -324,6 +324,35 @@ func TestAgentSkillsHTTP(t *testing.T) {
 	}
 }
 
+func TestAgentSkillsBatchHTTPPartialResults(t *testing.T) {
+	a, home := newTestSkills(t, map[string]memSnapshot{
+		"o/skills": {"a/SKILL.md": skillMD("a", "A"), "b/SKILL.md": skillMD("b", "B")},
+	})
+	call := func(route, body string) map[string]interface{} {
+		req := httptest.NewRequest(http.MethodPost, "/api/agent-skills"+route, bytes.NewBufferString(body))
+		rec := httptest.NewRecorder()
+		a.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK { t.Fatalf("%s: HTTP %d", route, rec.Code) }
+		var out map[string]interface{}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil { t.Fatal(err) }
+		return out
+	}
+	inspected := call("/inspect-batch", `{"agent":"claude","sources":["o/skills","o/missing"]}`)
+	results, ok := inspected["results"].([]interface{})
+	if inspected["success"] != true || !ok || len(results) != 2 { t.Fatalf("inspect batch: %#v", inspected) }
+	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
+		t.Fatalf("inspect partial results: %#v", results)
+	}
+	installed := call("/install-batch", `{"agent":"claude","items":[{"source":"o/skills","paths":["a"]},{"source":"o/missing"}]}`)
+	results, ok = installed["results"].([]interface{})
+	if installed["success"] != true || !ok || len(results) != 2 { t.Fatalf("install batch: %#v", installed) }
+	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
+		t.Fatalf("install partial results: %#v", results)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "a", skillFile)); err != nil { t.Fatalf("successful source was not installed: %v", err) }
+	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "b")); !os.IsNotExist(err) { t.Fatal("unselected skill was installed") }
+}
+
 func TestToggleClaudeAndAgySkills(t *testing.T) {
 	a, home := newTestSkills(t, nil)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
