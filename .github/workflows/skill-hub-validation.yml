@@ -1,0 +1,63 @@
+name: Skill Hub validation
+
+on:
+  push:
+    branches:
+      - feat/skill-hub-bulk-compatibility
+    paths:
+      - "agy_ide_bridge/**"
+      - "app/src/main/java/ai/antigem/data/skills/**"
+      - "app/src/main/java/ai/antigem/ui/settings/extensions/AgentSkillsPanel.kt"
+      - "app/src/test/java/ai/antigem/data/skills/**"
+      - "docs/skill_hub/**"
+      - "docs/multiplatform_guide/25.md"
+      - "docs/multiplatform_guide/PROGRESS.md"
+      - ".github/workflows/skill-hub-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "agy_ide_bridge/**"
+      - "app/src/main/java/ai/antigem/data/skills/**"
+      - "app/src/main/java/ai/antigem/ui/settings/extensions/AgentSkillsPanel.kt"
+      - "app/src/test/java/ai/antigem/data/skills/**"
+      - "docs/skill_hub/**"
+      - "docs/multiplatform_guide/25.md"
+      - "docs/multiplatform_guide/PROGRESS.md"
+      - ".github/workflows/skill-hub-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skill-hub-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-skill-tests:
+    name: Go Skill Hub tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: agy_ide_bridge/go.mod
+          cache-dependency-path: agy_ide_bridge/go.sum
+      - name: Test plugin and skill bridge
+        working-directory: agy_ide_bridge
+        run: go test ./pkg/plugins
+
+  kotlin-skill-tests:
+    name: Kotlin Skill Hub DTO tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android compile SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+      - name: Run Skill Hub DTO tests
+        run: ./gradlew :app:testDebugUnitTest --tests ai.antigem.data.skills.AgentSkillsCompatibilityDtoTest --no-daemon
