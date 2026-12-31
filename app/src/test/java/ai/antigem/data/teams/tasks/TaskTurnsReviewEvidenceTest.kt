@@ -38,6 +38,16 @@ class TaskTurnsReviewEvidenceTest {
         assertEquals(2, TaskTurns.inspectionToolCallCount(listOf(assistant)))
     }
 
+    @Test fun reviewEvidenceUsesNewToolIdsRatherThanHistoryCounts() {
+        val oldRead = ToolCall(id = "old-read", toolType = ToolType.VIEW_FILE, command = "view", status = "SUCCESS", output = "old file")
+        val newRead = ToolCall(id = "new-read", toolType = ToolType.GREP_SEARCH, command = "grep", status = "SUCCESS", output = "match")
+        val before = listOf(ChatMessage(conversationId = "review", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(oldRead)))
+        val after = listOf(ChatMessage(conversationId = "review", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(oldRead, newRead)))
+        assertEquals(setOf("old-read"), TaskTurns.inspectionToolCallIds(before))
+        assertEquals(setOf("old-read", "new-read"), TaskTurns.inspectionToolCallIds(after))
+        assertEquals(1, TaskTurns.inspectionToolCallIds(after).minus(TaskTurns.inspectionToolCallIds(before)).size)
+    }
+
     @Test fun userMessagesAndOldNonReadToolCallsDoNotCountAsInspection() {
         val write = ToolCall(toolType = ToolType.EDIT_FILE, command = "edit", status = "SUCCESS", output = "changed")
         val user = ChatMessage(conversationId = "review", role = MessageRole.USER, content = "", toolCalls = listOf(
