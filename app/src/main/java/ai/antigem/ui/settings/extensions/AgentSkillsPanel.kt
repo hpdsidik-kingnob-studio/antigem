@@ -260,7 +260,7 @@ private fun AgentSkillsContent(
             Spacer(Modifier.weight(1f))
             RefreshIconButton(loading) { scope.launch { reload() } }
         }
-        PanelHint("Pemeriksaan ini memakai status runtime manager pada host terpilih. Ini bukan pemeriksaan login/provider maupun validasi versi loader skill.")
+        PanelHint("Pemeriksaan memisahkan runtime dari dukungan loader yang terdokumentasi dan menampilkan root skill pada host terpilih. Ini tidak menguji login/provider atau membuktikan skill tertentu berhasil aktif.")
         compatibility?.agents?.forEach { check ->
             val agentName = when (check.id) {
                 "claude" -> "Claude Code"
@@ -280,6 +280,9 @@ private fun AgentSkillsContent(
                 )
             }
             PanelHint(check.reason)
+            if (check.skillRoot.isNotBlank()) {
+                Text("Root skill: ${check.skillRoot}", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (compatibility == null) PanelHint("Memeriksa runtime pada host aktif…")
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
