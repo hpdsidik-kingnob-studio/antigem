@@ -379,7 +379,7 @@ private fun AgentSkillsContent(
                                 )
                                 if (skill.compatibleAgents.isNotEmpty()) Text("Bisa dipakai: ${skill.compatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = accent)
                                 if (skill.incompatibleAgents.isNotEmpty()) Text("Belum cocok: ${skill.incompatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = QuotaAmber)
-                                skill.compatibilityReason?.takeIf { !skill.compatible && it.isNotBlank() }?.let { PanelHint(it) }
+                                skill.compatibilityReason?.takeIf { it.isNotBlank() }?.let { PanelHint(if (skill.compatible) "Catatan: $it" else it) }
                                 Text(skill.path.ifBlank { L.settings.agentSkills.theWholeRepository }, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                                 if (skill.exists && !skill.sameSource) Text("Nama skill bentrok: perlu konfirmasi penggantian", color = QuotaAmber, fontSize = 10.5.sp)
                                 else if (skill.sameSource) PanelHint(L.settings.agentSkills.alreadyAddedAddingItAgainUpdates)
@@ -487,7 +487,7 @@ private fun AgentSkillsContent(
                             )
                             if (s.compatibleAgents.isNotEmpty()) Text("Bisa dipakai: ${s.compatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = accent)
                             if (s.incompatibleAgents.isNotEmpty()) Text("Belum cocok: ${s.incompatibleAgents.joinToString { agentName(it) }}", fontSize = 10.5.sp, color = QuotaAmber)
-                            s.compatibilityReason?.takeIf { !s.compatible && it.isNotBlank() }?.let { PanelHint(it) }
+                            s.compatibilityReason?.takeIf { it.isNotBlank() }?.let { PanelHint(if (s.compatible) "Catatan: $it" else it) }
                             Text(s.path.ifBlank { L.settings.agentSkills.theWholeRepository } + if (s.id != s.path.substringAfterLast('/')) "  →  ${s.id}" else "",
                                 fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
                             when {
