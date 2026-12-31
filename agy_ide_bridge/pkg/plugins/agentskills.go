@@ -91,8 +91,10 @@ type repoSkill struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	NamePresent bool   `json:"name_present"`
-	Compatible  bool   `json:"compatible"`
-	CompatibilityReason string `json:"compatibility_reason,omitempty"`
+	Compatible  bool     `json:"compatible"`
+	CompatibilityReason string   `json:"compatibility_reason,omitempty"`
+	CompatibleAgents []string `json:"compatible_agents"`
+	IncompatibleAgents []string `json:"incompatible_agents"`
 	Exists      bool   `json:"exists"`      // the agent already has a skill folder with this id
 	SameSource  bool   `json:"same_source"` // …added earlier from this same repository folder (adding it again updates it)
 }
@@ -1274,6 +1276,13 @@ func (a *AgentSkills) inspect(source, agent string) (map[string]interface{}, err
 	skills := describeRepoSkills(snap, src.Repo, dirs, nil)
 	for i := range skills {
 		skills[i].Compatible, skills[i].CompatibilityReason = skillCompatibility(agent, skills[i].Name, skills[i].Description, skills[i].NamePresent)
+		for _, target := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
+			if ok, _ := skillCompatibility(target, skills[i].Name, skills[i].Description, skills[i].NamePresent); ok {
+				skills[i].CompatibleAgents = append(skills[i].CompatibleAgents, target)
+			} else {
+				skills[i].IncompatibleAgents = append(skills[i].IncompatibleAgents, target)
+			}
+		}
 	}
 	if dir, err := a.skillsDir(agent); err == nil {
 		for i := range skills {
