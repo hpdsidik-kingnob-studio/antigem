@@ -8,7 +8,9 @@ on:
       - "agy_ide_bridge/**"
       - "app/src/main/java/ai/antigem/data/skills/**"
       - "app/src/main/java/ai/antigem/ui/settings/extensions/AgentSkillsPanel.kt"
+      - "app/src/main/java/ai/antigem/ui/settings/SettingsRecords.kt"
       - "app/src/test/java/ai/antigem/data/skills/**"
+      - "app/src/test/java/ai/antigem/ui/settings/**"
       - "docs/skill_hub/**"
       - "docs/multiplatform_guide/25.md"
       - "docs/multiplatform_guide/PROGRESS.md"
@@ -50,7 +52,7 @@ jobs:
         run: go test ./pkg/plugins
 
   kotlin-skill-tests:
-    name: Kotlin Skill Hub DTO tests
+    name: Kotlin Skill Hub and host-routing tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,4 +70,4 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006"
       - name: Run Skill Hub DTO tests
-        run: ./gradlew :app:testDebugUnitTest --tests ai.antigem.data.skills.AgentSkillsCompatibilityDtoTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --tests ai.antigem.data.skills.AgentSkillsCompatibilityDtoTest --tests ai.antigem.data.skills.GitHubSkillSourceTest --tests ai.antigem.ui.settings.SettingsRecordsHostGuardTest --no-daemon
