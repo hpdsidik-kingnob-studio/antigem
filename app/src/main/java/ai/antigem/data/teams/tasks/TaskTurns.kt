@@ -72,6 +72,7 @@ object TaskTurns {
             return
         }
         val (row, session, freshSession) = triple
+        val previousAttemptNote = t.note
         t = t.copy(status = TaskStatus.DOING, sessionId = row.id, attempts = t.attempts + 1, startedAt = t.startedAt ?: System.currentTimeMillis(),
             note = "${m.name} is working on it")
         TaskEngine.update(t)
@@ -91,6 +92,13 @@ object TaskTurns {
                     if (t.qa.isNotBlank()) { appendLine("Questions and answers so far:"); appendLine(t.qa) }
                 }
             } else appendLine("Task #${t.num} \"${t.title}\" continues.")
+            if (t.attempts > 1) {
+                appendLine()
+                appendLine("SELF-RECOVERY: This is bounded retry ${t.attempts} of 2 after an earlier attempt did not finish successfully.")
+                if (previousAttemptNote.isNotBlank()) appendLine("Previous attempt outcome: ${previousAttemptNote.take(240)}")
+                appendLine("First inspect the current files and tool results; do not assume the previous attempt made no changes. Diagnose the concrete failure, make the smallest safe correction, then rerun the relevant checks and report what passed or remains blocked.")
+                appendLine("Do not repeat a failing action unchanged. Do not bypass permissions, expose secrets, or perform destructive, publishing, financial, or externally visible actions without the required user approval.")
+            }
             val needed = t.needs.mapNotNull { c.db.task(it) }
             if (needsBrief && needed.isNotEmpty()) {
                 appendLine()
