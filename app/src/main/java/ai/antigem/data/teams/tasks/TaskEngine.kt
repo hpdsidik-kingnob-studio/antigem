@@ -131,6 +131,10 @@ object TaskEngine {
         }
     }
 
+    /** PASS is deliberately exact: prose such as "PASS, but..." is not approval. */
+    internal fun isPassVerdict(text: String): Boolean =
+        text.trim().trim('*', '#', ' ').equals("PASS", ignoreCase = true)
+
     /** A reviewer's verdict: PASS, or ISSUES (back to the owner, at most [MAX_REWORK] rounds). */
     fun reviewVerdict(t: TeamTask, reviewer: String, text: String) {
         if (t.settled) return
@@ -138,7 +142,7 @@ object TaskEngine {
         // Keep it failed so dependent tasks cannot treat unverified work as a completed prerequisite.
         val reviewUnavailable = text.startsWith("PASS (the reviewer could not check")
         val unavailableReason = text.removePrefix("PASS (the reviewer could not check:").trim().trimEnd(')').take(120)
-        val pass = !reviewUnavailable && text.trim().trimStart('*', '#', ' ').uppercase().startsWith("PASS")
+        val pass = !reviewUnavailable && isPassVerdict(text)
         if (!reviewUnavailable) ai.antigem.data.teams.growth.Growth.onReview(t, reviewer, pass, text)
         when {
             reviewUnavailable -> {
