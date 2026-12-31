@@ -134,9 +134,16 @@ object TaskEngine {
     /** A reviewer's verdict: PASS, or ISSUES (back to the owner, at most [MAX_REWORK] rounds). */
     fun reviewVerdict(t: TeamTask, reviewer: String, text: String) {
         if (t.settled) return
-        val pass = text.trim().trimStart('*', '#', ' ').uppercase().startsWith("PASS")
-        if (!text.startsWith("PASS (the reviewer could not check")) ai.antigem.data.teams.growth.Growth.onReview(t, reviewer, pass, text)
+        // A reviewer that could not inspect the work must never produce a PASS.
+        // Keep the task's completion visible, but label it explicitly as unverified.
+        val reviewUnavailable = text.startsWith("PASS (the reviewer could not check")
+        val pass = !reviewUnavailable && text.trim().trimStart('*', '#', ' ').uppercase().startsWith("PASS")
+        if (!reviewUnavailable) ai.antigem.data.teams.growth.Growth.onReview(t, reviewer, pass, text)
         when {
+            reviewUnavailable -> {
+                update(t.copy(status = TaskStatus.DONE, note = "review unavailable; completion not verified: ${text.removePrefix("PASS (the reviewer could not check:").trim().trimEnd(')') .take(120)}", doneAt = now()))
+                settle(c.db.task(t.id)!!)
+            }
             pass -> {
                 update(t.copy(status = TaskStatus.DONE, note = "reviewed by ${nameOf(reviewer)}: pass", doneAt = now()))
                 settle(c.db.task(t.id)!!)
