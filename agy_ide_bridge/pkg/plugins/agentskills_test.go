@@ -354,6 +354,7 @@ func TestAgentSkillsBatchHTTPPartialResults(t *testing.T) {
 }
 
 func TestAgentSkillsBatchReplacementConsentIsPerSkill(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	a, home := newTestSkills(t, map[string]memSnapshot{
 		"o/skills": {"a/SKILL.md": skillMD("a", "Repository A"), "b/SKILL.md": skillMD("b", "Repository B")},
 	})
