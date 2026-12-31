@@ -47,6 +47,11 @@ jobs:
         with:
           go-version-file: agy_ide_bridge/go.mod
           cache-dependency-path: agy_ide_bridge/go.sum
+      - name: Prepare embedded app version
+        working-directory: agy_ide_bridge
+        run: |
+          mkdir -p pkg/buildinfo
+          cp ../version.json pkg/buildinfo/version.json
       - name: Test plugin and skill bridge
         working-directory: agy_ide_bridge
         run: go test ./...
