@@ -16,7 +16,7 @@ class TaskTurnsReviewEvidenceTest {
         assertTrue(TaskEngine.isPassVerdict(" PASS "))
         assertFalse(TaskEngine.isPassVerdict("PASS, but I did not inspect everything"))
         assertFalse(TaskEngine.isPassVerdict("PASSABLE"))
-        assertFalse(TaskEngine.isPassVerdict("PASS\\nThere are caveats"))
+        assertFalse(TaskEngine.isPassVerdict("PASS\nThere are caveats"))
         assertTrue(TaskTurns.passVerdictWithoutInspection("PASS", -1))
     }
 
