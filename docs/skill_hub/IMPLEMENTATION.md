@@ -78,7 +78,7 @@ The first backend increment is now on the feature branch:
 - Expanded the host compatibility endpoint to report the documented loader root and loader evidence separately from runtime presence. Disabled agents remain unavailable. This still does not prove provider authentication or live activation.
 - Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
-**Remaining:** runtime checks and documented loader roots are now distinct, and skill metadata is checked per target agent. The bridge now displays detected CLI versions when a version command succeeds, but does not yet map them to verified loader-version thresholds or verify activation by asking each agent to list/load a test skill. Provider authentication remains out of scope. The UI clears old results when the selected host changes. Kotlin DTO regression tests cover runtime compatibility decoding, batch per-skill path attribution, partial failures and backward-compatible defaults; they have not been run. No build, compile, test, lint or install command has been run. Added tests have not been executed.
+**Remaining:** runtime checks and documented loader roots are distinct, and skill metadata is checked per target agent. Detected CLI versions are informational; verified loader-version thresholds and live activation probes are not implemented. Provider authentication remains out of scope. The UI clears old results when the selected host changes. Focused CI run 53024925576 passed both `go test ./pkg/plugins` and the Kotlin `AgentSkillsCompatibilityDtoTest` JVM task, including compilation of debug Kotlin sources. This is not a full APK build, lint run, emulator/device test, host-routing integration test, URL-normalization integration test or live loader activation check.
 
 ## Implementation sequence
 
@@ -87,8 +87,8 @@ The first backend increment is now on the feature branch:
 3. [Done] Add Kotlin DTOs and client methods with backward-compatible decoding.
 4. [Done] Upgrade the shared AgentSkillsPanel to multi-line source entry, URL normalization/de-duplication, aggregate selection, per-skill replacement confirmation, batch install and partial-result reporting. Keep the current single-source flow working.
 5. [Done, initial] Add a compatibility summary to the shared Skills page, bound to the selected host, with documented loader roots and per-skill metadata validation.
-6. [Partial] Add Go tests for mixed repositories, selected paths, runtime detection and disabled-agent state. Still needed: Kotlin tests for host routing, duplicate-source normalization, collision behavior and disconnected targets.
-7. Update the user guide and phase 25 migration record after implementation.
+6. [Partial] Go regression tests and focused Kotlin DTO tests pass in CI run 53024925576. Still needed: Kotlin/integration tests for host routing, duplicate-source normalization, collision behavior and disconnected targets.
+7. [Done, initial] Update the user guide and phase 25 migration record; keep the acceptance record open until integration and platform evidence exists.
 
 ## Acceptance
 
