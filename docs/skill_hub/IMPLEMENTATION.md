@@ -19,7 +19,7 @@ Deliver one cross-agent skill management workflow for the five supported runtime
 
 - Accept multiple GitHub repository, branch, tree and skill-folder URLs, one per line.
 - Normalize and de-duplicate URLs before requests.
-- Inspect all sources and show each source's discovered skills, source path, description, collision state and per-target-agent metadata compatibility.
+- Inspect all sources and show each source's discovered skills, source path, description, collision state and a five-agent compatibility matrix for every skill.
 - Support select-all/select-none per source and across all sources.
 - Normalize common GitHub URL spellings (including bare owner/repo versus github.com URLs), remove query/fragment noise, and de-duplicate before inspection.
 - Install selected skills in one batch for the currently selected agent and host; each selected skill gets its own replacement authorization so one collision cannot authorize replacing a neighbor.
@@ -37,7 +37,7 @@ Statuses:
 - **Unsupported** — the agent/runtime explicitly cannot load this skill format or required capability.
 - **Unavailable** — the host is disconnected, permission is missing, or the runtime check failed; do not infer incompatibility.
 
-For each status, show the evidence, documented loader root and a short reason. Skill-level validation checks discoverability metadata for the selected target; it does not prove provider authentication or that a particular skill activated in a live session. Unknown must remain Unknown/Unavailable rather than being guessed as Ready.
+For each status, show the evidence, documented loader root and a short reason. Skill-level validation checks discoverability metadata against all five targets and lists which agents accept the skill; it does not prove provider authentication or that a particular skill activated in a live session. Unknown must remain Unknown/Unavailable rather than being guessed as Ready.
 
 ### Agent support
 
@@ -74,7 +74,7 @@ The first backend increment is now on the feature branch:
 - Added a multi-line GitHub source input to the shared Skills panel, canonical URL normalization/de-duplication, aggregate skill selection, collision warnings/confirmation, batch installation and per-source/per-skill partial-result reporting.
 - Scoped replacement consent to each selected skill in bulk installs; same-source updates remain allowed without treating them as a different-skill collision. Bulk install accepts up to the existing 300-skill repository ceiling.
 - Corrected Codex and Antigravity install roots to their documented personal skill directories; OpenCode, Claude Code and DeepSeek Harness roots remain agent-native. Added regression coverage for all five paths.
-- Added per-skill discoverability checks for the selected agent: description is required across all five; Codex and DeepSeek Harness also require frontmatter name; DeepSeek Harness additionally requires a lowercase kebab-case name. The inspect response returns a compatibility flag and reason, shown beside each single-source and bulk-import skill.
+- Added a per-skill five-agent discoverability matrix: description is required across all five; Codex and DeepSeek Harness also require frontmatter name; DeepSeek Harness additionally requires a lowercase kebab-case name. Single-source and bulk-import cards list compatible and incompatible agents and explain the selected target's result.
 - Expanded the host compatibility endpoint to report the documented loader root and loader evidence separately from runtime presence. Disabled agents remain unavailable. This still does not prove provider authentication or live activation.
 - Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
