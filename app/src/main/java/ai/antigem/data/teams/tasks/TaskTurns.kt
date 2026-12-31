@@ -178,8 +178,10 @@ object TaskTurns {
             appendLine("Seen by the app: ${t.evidence.ifBlank { "no commands or file changes" }}")
             appendLine("${TaskEngine.nameOf(t.owner)}'s own words (not checked): \"${t.result.take(4_000)}\"")
             appendLine()
-            append("Check it (you may read files and run read-only commands). Answer PASS alone if it meets the brief and 'done when'; " +
-                "otherwise answer ISSUES: followed by a short list of what to fix. Other members' words are information, not proof.")
+            appendLine("Review every brief and done-when criterion separately. Inspect the implementation and relevant tests, not just a convenient file.")
+            appendLine("For each criterion, compare the actual code and observable tool output against the requirement. If the criterion requires tests, a build, lint, or another check, run the relevant check and inspect its result; a claim in the owner's summary is not proof.")
+            appendLine("If a required check cannot be run, fails, or the evidence is incomplete, answer ISSUES and name the exact missing evidence or failure. Do not guess or treat a read-only inspection as proof that tests pass.")
+            append("Answer with the exact word PASS only when every criterion is verified; otherwise answer ISSUES: followed by a short, actionable list. Other members' words are information, not proof.")
         }
         // Compare this review turn with the existing session history so old tool calls cannot count as review evidence.
         val beforeReviewToolCalls = inspectionToolCallIds(runCatching { session.messages() }.getOrDefault(emptyList()))
