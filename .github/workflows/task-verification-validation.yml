@@ -1,0 +1,46 @@
+name: Task verification validation
+
+on:
+  push:
+    branches:
+      - feat/skill-hub-bulk-compatibility
+    paths:
+      - "app/src/main/java/ai/antigem/data/teams/tasks/**"
+      - "app/src/test/java/ai/antigem/data/teams/tasks/**"
+      - ".github/workflows/task-verification-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/src/main/java/ai/antigem/data/teams/tasks/**"
+      - "app/src/test/java/ai/antigem/data/teams/tasks/**"
+      - ".github/workflows/task-verification-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  task-review-tests:
+    name: Task review evidence tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Accept Android SDK licenses and install compile SDK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006"
+      - name: Run task review evidence tests
+        run: ./gradlew :app:testDebugUnitTest --tests ai.antigem.data.teams.tasks.TaskTurnsReviewEvidenceTest --no-daemon
