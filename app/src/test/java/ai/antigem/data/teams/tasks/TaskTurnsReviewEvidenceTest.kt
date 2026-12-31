@@ -35,6 +35,7 @@ class TaskTurnsReviewEvidenceTest {
         assertFalse(TaskTurns.hasSuccessfulVerificationCommand(listOf(failed)))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(failed)))
         assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(success)))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(success), setOf(success.toolCalls.single().id)))
         assertFalse(TaskTurns.missingRequiredVerification("write documentation", listOf(failed)))
     }
 
