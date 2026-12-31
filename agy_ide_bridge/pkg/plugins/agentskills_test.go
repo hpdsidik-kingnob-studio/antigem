@@ -426,6 +426,35 @@ func TestAgentSkillsUseDocumentedPersonalRoots(t *testing.T) {
 	}
 }
 
+func TestInspectReturnsFiveAgentCompatibilityMatrix(t *testing.T) {
+	a, _ := newTestSkills(t, map[string]memSnapshot{
+		"o/skills": {
+			"portable/SKILL.md": skillMD("portable-skill", "Works across agents."),
+			"no-name/SKILL.md": "---\ndescription: Works without a frontmatter name.\n---\nInstructions.\n",
+			"no-description/SKILL.md": "---\nname: no-description\n---\nInstructions.\n",
+		},
+	})
+	result, err := a.inspect("o/skills", "dsh")
+	if err != nil { t.Fatal(err) }
+	skills, ok := result["skills"].([]repoSkill)
+	if !ok || len(skills) != 3 { t.Fatalf("skills: %#v", result["skills"]) }
+	byID := map[string]repoSkill{}
+	for _, skill := range skills { byID[skill.ID] = skill }
+	portable := byID["portable"]
+	if !portable.Compatible || len(portable.CompatibleAgents) != 5 || len(portable.IncompatibleAgents) != 0 {
+		t.Fatalf("portable matrix: %+v", portable)
+	}
+	noName := byID["no-name"]
+	if noName.Compatible || !reflect.DeepEqual(noName.CompatibleAgents, []string{"claude", "agy", "opencode"}) ||
+		!reflect.DeepEqual(noName.IncompatibleAgents, []string{"codex", "dsh"}) {
+		t.Fatalf("missing-name matrix: %+v", noName)
+	}
+	noDescription := byID["no-description"]
+	if noDescription.Compatible || len(noDescription.CompatibleAgents) != 0 || len(noDescription.IncompatibleAgents) != 5 {
+		t.Fatalf("missing-description matrix: %+v", noDescription)
+	}
+}
+
 func TestToggleClaudeAndAgySkills(t *testing.T) {
 	a, home := newTestSkills(t, nil)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
