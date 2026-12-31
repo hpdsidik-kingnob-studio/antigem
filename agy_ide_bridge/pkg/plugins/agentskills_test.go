@@ -353,6 +353,34 @@ func TestAgentSkillsBatchHTTPPartialResults(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "b")); !os.IsNotExist(err) { t.Fatal("unselected skill was installed") }
 }
 
+func TestAgentSkillsBatchReplacementConsentIsPerSkill(t *testing.T) {
+	a, home := newTestSkills(t, map[string]memSnapshot{
+		"o/skills": {"a/SKILL.md": skillMD("a", "Repository A"), "b/SKILL.md": skillMD("b", "Repository B")},
+	})
+	skillsDir := filepath.Join(home, ".claude", "skills")
+	for _, id := range []string{"a", "b"} {
+		dir := filepath.Join(skillsDir, id)
+		if err := os.MkdirAll(dir, 0o755); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(filepath.Join(dir, skillFile), []byte(skillMD(id, "User "+id)), 0o644); err != nil { t.Fatal(err) }
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/agent-skills/install-batch", bytes.NewBufferString(
+		`{"agent":"claude","items":[{"source":"o/skills","paths":["a"],"replace":true},{"source":"o/skills","paths":["b"],"replace":false}]}`,
+	))
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, req)
+	var response map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil { t.Fatal(err) }
+	results, ok := response["results"].([]interface{})
+	if !ok || len(results) != 2 { t.Fatalf("batch response: %#v", response) }
+	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
+		t.Fatalf("replacement consent leaked between skills: %#v", results)
+	}
+	aText, err := os.ReadFile(filepath.Join(skillsDir, "a", skillFile))
+	if err != nil || !strings.Contains(string(aText), "Repository A") { t.Fatalf("approved skill was not replaced: %v %s", err, aText) }
+	bText, err := os.ReadFile(filepath.Join(skillsDir, "b", skillFile))
+	if err != nil || !strings.Contains(string(bText), "User b") { t.Fatalf("unapproved skill was changed: %v %s", err, bText) }
+}
+
 func TestToggleClaudeAndAgySkills(t *testing.T) {
 	a, home := newTestSkills(t, nil)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
