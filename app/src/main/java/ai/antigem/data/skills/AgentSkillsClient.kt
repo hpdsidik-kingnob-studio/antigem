@@ -78,6 +78,42 @@ data class AgentSkillsInstallResponse(
     val replaced: List<String> = emptyList()
 )
 
+/** One source's result in a multi-repository inspection or install. */
+@Serializable
+data class AgentSkillsBatchInspectItem(
+    val source: String = "",
+    val success: Boolean = false,
+    val error: String? = null,
+    val repo: String = "",
+    val ref: String = "",
+    val subpath: String = "",
+    val skills: List<RepoSkillDto> = emptyList(),
+    @SerialName("plugin_kinds") val pluginKinds: List<String> = emptyList()
+)
+
+@Serializable
+data class AgentSkillsBatchInspectResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val results: List<AgentSkillsBatchInspectItem> = emptyList()
+)
+
+@Serializable
+data class AgentSkillsBatchInstallItem(
+    val source: String = "",
+    val success: Boolean = false,
+    val error: String? = null,
+    val installed: List<String> = emptyList(),
+    val replaced: List<String> = emptyList()
+)
+
+@Serializable
+data class AgentSkillsBatchInstallResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val results: List<AgentSkillsBatchInstallItem> = emptyList()
+)
+
 @Serializable
 private data class SimpleReply(val success: Boolean = false, val error: String? = null, val output: String? = null)
 
@@ -139,6 +175,41 @@ object AgentSkillsClient {
     suspend fun inspect(agent: AgentKind, source: String): Result<RepoSkillsInspectResponse> = runCatching {
         val res: RepoSkillsInspectResponse = post("/inspect", buildJsonObject { put("source", source); put("agent", agentId(agent)) })
         if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotReadTheRepository)
+        res
+    }
+
+    /** Inspects multiple GitHub sources independently; one bad repository does not hide the others. */
+    suspend fun inspectBatch(agent: AgentKind, sources: List<String>): Result<AgentSkillsBatchInspectResponse> = runCatching {
+        require(sources.isNotEmpty() && sources.size <= 50) { "Pilih 1–50 sumber GitHub." }
+        val res: AgentSkillsBatchInspectResponse = post("/inspect-batch", buildJsonObject {
+            put("agent", agentId(agent))
+            put("sources", JsonArray(sources.map { JsonPrimitive(it) }))
+        })
+        if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotReadTheRepository)
+        res
+    }
+
+    /** Installs selected skill folders from several sources, preserving per-source partial results. */
+    suspend fun installBatch(
+        agent: AgentKind,
+        items: List<Pair<String, List<String>>>,
+        replace: Boolean
+    ): Result<AgentSkillsBatchInstallResponse> = runCatching {
+        require(items.isNotEmpty() && items.size <= 50) { "Pilih 1–50 sumber GitHub." }
+        val res: AgentSkillsBatchInstallResponse = post("/install-batch", buildJsonObject {
+            put("agent", agentId(agent))
+            put("replace", replace)
+            put("items", kotlinx.serialization.json.buildJsonArray {
+                items.forEach { (source, paths) ->
+                    add(buildJsonObject {
+                        put("source", source)
+                        put("paths", JsonArray(paths.map { JsonPrimitive(it) }))
+                    })
+                }
+            })
+        })
+        if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotAddTheSkills)
+        if (res.results.any { it.success && (it.installed.isNotEmpty() || it.replaced.isNotEmpty()) }) _changes.tryEmit(agent)
         res
     }
 
