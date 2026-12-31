@@ -124,6 +124,7 @@ data class AgentRuntimeCompatibility(
     val status: String = "unavailable",
     @SerialName("runtime_available") val runtimeAvailable: Boolean = false,
     val executable: String? = null,
+    @SerialName("runtime_version") val runtimeVersion: String? = null,
     @SerialName("skill_format") val skillFormat: String = "",
     @SerialName("skill_root") val skillRoot: String = "",
     @SerialName("loader_status") val loaderStatus: String = "",
