@@ -118,7 +118,7 @@ data class AgentSkillsBatchInstallResponse(
 data class AgentRuntimeCompatibility(
     val id: String = "",
     val status: String = "unavailable",
-    @SerialName("executable_found") val executableFound: Boolean = false,
+    @SerialName("runtime_available") val runtimeAvailable: Boolean = false,
     val executable: String? = null,
     @SerialName("skill_format") val skillFormat: String = "",
     val reason: String = ""
