@@ -240,7 +240,7 @@ private fun AgentSkillsContent(
             Spacer(Modifier.weight(1f))
             RefreshIconButton(loading) { scope.launch { reload() } }
         }
-        PanelHint("Pemeriksaan ini hanya memastikan CLI ditemukan pada host terpilih. Status login/provider tidak diperiksa.")
+        PanelHint("Pemeriksaan ini memakai status runtime manager pada host terpilih. Ini bukan pemeriksaan login/provider maupun validasi versi loader skill.")
         compatibility?.agents?.forEach { check ->
             val agentName = when (check.id) {
                 "claude" -> "Claude Code"
