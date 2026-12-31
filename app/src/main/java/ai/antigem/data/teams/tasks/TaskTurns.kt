@@ -228,7 +228,7 @@ object TaskTurns {
     }
 
     internal fun passVerdictWithoutInspection(verdict: String, newToolCalls: Int): Boolean =
-        verdict.trimStart('*', '#', ' ').uppercase().startsWith("PASS") && newToolCalls <= 0
+        TaskEngine.isPassVerdict(verdict) && newToolCalls <= 0
 
     /** The brief card that opens a task (docs/teams/04-tasks.md § Flow). */
     fun briefCard(t: TeamTask): String = buildString {
