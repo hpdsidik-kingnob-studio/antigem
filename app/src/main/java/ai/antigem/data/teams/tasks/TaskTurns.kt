@@ -262,12 +262,13 @@ object TaskTurns {
                     call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0
             }.map { it.command.lowercase() }
         fun matches(kind: String, command: String): Boolean = when (kind) {
-            "test" -> Regex("""(^|[\s:./_-])(test|tests|check|verify)([\s:./_-]|$)""").containsMatchIn(command)
-            "build" -> Regex("""(^|[\s:./_-])(build|assemble|compile)([\s:./_-]|$)""").containsMatchIn(command)
-            "lint" -> Regex("""(^|[\s:./_-])(lint|ktlint|detekt)([\s:./_-]|$)""").containsMatchIn(command)
-            "typecheck" -> Regex("""type.?check|typecheck|tsc""").containsMatchIn(command)
-            "ci" -> Regex("""gh\s+(run|workflow)|act\s|\bci\b""").containsMatchIn(command)
-            else -> Regex("""(test|check|verify|build|assemble|compile|lint|detekt|ktlint|type.?check|tsc)""").containsMatchIn(command)
+            // Gradle task names commonly embed the category (e.g. testDebugUnitTest / assembleDebug).
+            "test" -> listOf("test", "check", "verify").any { it in command }
+            "build" -> listOf("build", "assemble", "compile").any { it in command }
+            "lint" -> listOf("lint", "ktlint", "detekt").any { it in command }
+            "typecheck" -> listOf("typecheck", "type-check", "type_check", "tsc").any { it in command }
+            "ci" -> listOf("gh run", "gh workflow", "act ", " ci").any { it in command }
+            else -> listOf("test", "check", "verify", "build", "assemble", "compile", "lint", "detekt", "ktlint", "typecheck", "tsc").any { it in command }
         }
         return required.all { kind -> successfulCommands.any { matches(kind, it) } }
     }
