@@ -47,7 +47,7 @@ Use this single ledger for both guides. Headless means the standalone Go service
 | [22 · Linked devices and headless servers](22.md) | Planned | — | — | — | — | — | — |
 | [23 · Accounts, providers and model controls](23.md) | Planned | — | — | — | — | — | — |
 | [24 · Settings, search and localization tools](24.md) | Planned | — | — | — | — | — | — |
-| [25 · MCP, plugins, skills and commands](25.md) | Planned | — | — | — | — | — | — |
+| [25 · MCP, plugins, skills and commands](25.md) | Active | Batch Skill Hub bridge/client increment on feature branch; UI and compatibility evidence pending | — | — | — | — | [Skill Hub implementation](../skill_hub/IMPLEMENTATION.md) |
 | [26 · External browser extension](26.md) | Planned | — | — | — | — | — | — |
 | [27 · Projects, files and attachments](27.md) | Planned | — | — | — | — | — | — |
 | [DL11 · Resumable transfer engine](../device_link_guide/DL11.md) | Planned | — | — | — | — | — | — |
