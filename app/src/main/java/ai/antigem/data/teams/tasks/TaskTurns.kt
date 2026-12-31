@@ -147,7 +147,13 @@ object TaskTurns {
                 TaskEngine.update(t.copy(status = TaskStatus.WAITING, note = "reading new reports"))
             out.status == "done" && out.text.isNotBlank() -> {
                 if (missingRequiredVerification(t.doneWhen, msgs, beforeTurnToolCallIds)) {
-                    TaskEngine.failed(t, "required verification was not observed: run the test/build/lint check and inspect its successful result before finishing")
+                    if (t.attempts < 2) {
+                        TaskEngine.update(t.copy(status = TaskStatus.TODO,
+                            note = "required verification missing; retrying so the owner can run the check"))
+                        TaskEngine.dispatchIfReady(c.db.task(t.id)!!)
+                    } else {
+                        TaskEngine.failed(t, "required verification was not observed after 2 attempts: run the test/build/lint check and inspect its successful result before finishing")
+                    }
                 } else {
                     TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
                 }
