@@ -273,7 +273,7 @@ func TestRemoveLinkedSkillKeepsTarget(t *testing.T) {
 	a, home := newTestSkills(t, nil)
 	outside := t.TempDir()
 	_ = os.WriteFile(filepath.Join(outside, skillFile), []byte(skillMD("linked", "x")), 0o644)
-	dir := filepath.Join(home, ".codex", "skills")
+	dir := filepath.Join(home, ".agents", "skills")
 	_ = os.MkdirAll(dir, 0o755)
 	if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
 		t.Skip("symlinks not supported")
@@ -432,7 +432,7 @@ func TestToggleClaudeAndAgySkills(t *testing.T) {
 	}
 
 	// Antigravity: the folder moves aside and back
-	agyDir := filepath.Join(home, ".gemini", "antigravity", "skills")
+	agyDir := filepath.Join(home, ".gemini", "config", "skills")
 	write(filepath.Join(agyDir, "notes", skillFile), skillMD("notes", "N"))
 	if err := a.setEnabled(ctx, "agy", "notes", false); err != nil {
 		t.Fatal(err)
