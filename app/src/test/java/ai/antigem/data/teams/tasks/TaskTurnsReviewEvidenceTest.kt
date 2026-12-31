@@ -13,11 +13,16 @@ class TaskTurnsReviewEvidenceTest {
     @Test fun passWithoutNewInspectionCallsIsRejected() {
         assertTrue(TaskTurns.passVerdictWithoutInspection("PASS", 0))
         assertTrue(TaskTurns.passVerdictWithoutInspection("**PASS**", 0))
+        assertTrue(TaskEngine.isPassVerdict(" PASS "))
+        assertFalse(TaskEngine.isPassVerdict("PASS, but I did not inspect everything"))
+        assertFalse(TaskEngine.isPassVerdict("PASSABLE"))
+        assertFalse(TaskEngine.isPassVerdict("PASS\\nThere are caveats"))
         assertTrue(TaskTurns.passVerdictWithoutInspection("PASS", -1))
     }
 
     @Test fun passWithNewInspectionCallsIsAllowedForVerdictHandling() {
         assertFalse(TaskTurns.passVerdictWithoutInspection("PASS", 1))
+        assertFalse(TaskTurns.passVerdictWithoutInspection("PASS, but incomplete", 0))
         assertFalse(TaskTurns.passVerdictWithoutInspection("ISSUES: missing test", 0))
     }
     @Test fun onlySuccessfulContentBearingWorkspaceReadsCountAsInspection() {
