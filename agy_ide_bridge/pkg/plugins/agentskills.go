@@ -153,8 +153,9 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Source  string   `json:"source"`
 		Sources []string `json:"sources"`
 		Items   []struct {
-			Source string   `json:"source"`
-			Paths  []string `json:"paths"`
+			Source  string   `json:"source"`
+			Paths   []string `json:"paths"`
+			Replace bool     `json:"replace"`
 		} `json:"items"`
 		Paths   []string `json:"paths"`
 		Replace bool     `json:"replace"`
@@ -191,7 +192,7 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		results := make([]map[string]interface{}, 0, len(body.Items))
 		for _, item := range body.Items {
-			installed, replaced, err := a.install(body.Agent, item.Source, item.Paths, body.Replace)
+			installed, replaced, err := a.install(body.Agent, item.Source, item.Paths, body.Replace || item.Replace)
 			if installed == nil {
 				installed = []string{}
 			}
