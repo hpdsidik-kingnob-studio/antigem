@@ -201,7 +201,7 @@ object TaskTurns {
         when {
             out.status != "done" || verdict.isBlank() ->
                 TaskEngine.failed(current, "review could not be completed: ${out.error ?: out.status}")
-            verdict.trimStart('*', '#', ' ').uppercase().startsWith("PASS") && newReviewToolCalls == 0 ->
+            passVerdictWithoutInspection(verdict, newReviewToolCalls) ->
                 TaskEngine.failed(current, "review returned PASS without inspecting the work (no review tool calls)")
             else -> {
                 val audit = "review: ${newReviewToolCalls} tool call${if (newReviewToolCalls == 1) "" else "s"}"
@@ -213,6 +213,9 @@ object TaskTurns {
 
     private fun toolCallCount(msgs: List<ChatMessage>): Int =
         msgs.filter { it.role == MessageRole.ASSISTANT }.sumOf { it.toolCalls.size }
+
+    internal fun passVerdictWithoutInspection(verdict: String, newToolCalls: Int): Boolean =
+        verdict.trimStart('*', '#', ' ').uppercase().startsWith("PASS") && newToolCalls <= 0
 
     /** The brief card that opens a task (docs/teams/04-tasks.md § Flow). */
     fun briefCard(t: TeamTask): String = buildString {
