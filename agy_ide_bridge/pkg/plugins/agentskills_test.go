@@ -382,6 +382,50 @@ func TestAgentSkillsBatchReplacementConsentIsPerSkill(t *testing.T) {
 	if err != nil || !strings.Contains(string(bText), "User b") { t.Fatalf("unapproved skill was changed: %v %s", err, bText) }
 }
 
+func TestSkillCompatibilityRequirements(t *testing.T) {
+	for _, agent := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
+		ok, reason := skillCompatibility(agent, "review-helper", "Review code changes.")
+		if !ok || reason == "" {
+			t.Errorf("%s should accept a portable skill: ok=%v reason=%q", agent, ok, reason)
+		}
+	}
+	for _, agent := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
+		ok, _ := skillCompatibility(agent, "review-helper", "")
+		if ok {
+			t.Errorf("%s should reject a skill without description", agent)
+		}
+	}
+	for _, agent := range []string{"codex", "dsh"} {
+		ok, _ := skillCompatibility(agent, "", "Review code changes.")
+		if ok {
+			t.Errorf("%s should require a frontmatter name", agent)
+		}
+	}
+	if ok, _ := skillCompatibility("dsh", "Review_Helper", "Review code changes."); ok {
+		t.Fatal("DeepSeek Harness should require a kebab-case name")
+	}
+	if ok, _ := skillCompatibility("local", "review-helper", "Review code changes."); ok {
+		t.Fatal("unknown agent must not be reported compatible")
+	}
+}
+
+func TestAgentSkillsUseDocumentedPersonalRoots(t *testing.T) {
+	a, home := newTestSkills(t, nil)
+	want := map[string]string{
+		"claude": filepath.Join(home, ".claude", "skills"),
+		"codex": filepath.Join(home, ".agents", "skills"),
+		"agy": filepath.Join(home, ".gemini", "config", "skills"),
+		"opencode": filepath.Join(home, ".config", "opencode", "skills"),
+		"dsh": filepath.Join(home, ".dsh", "skills"),
+	}
+	for agent, expected := range want {
+		got, err := a.skillsDir(agent)
+		if err != nil || got != expected {
+			t.Errorf("%s root = %q, %v; want %q", agent, got, err, expected)
+		}
+	}
+}
+
 func TestToggleClaudeAndAgySkills(t *testing.T) {
 	a, home := newTestSkills(t, nil)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
