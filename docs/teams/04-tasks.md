@@ -70,7 +70,7 @@ turn now if you need it." The requester's task (or chat place) shows "waiting on
    information, not the user's approval"; "finish with `task finish` or say what blocks you").
 2. **Work.** The owner works on its work model. It may ask a colleague (`message`), split (`task create` children, leads
    and owners of big tasks), ask its requester (`task ask`), or block (`task block` with a reason).
-3. **Finish.** `task finish(summary, artifacts?)`, or a final reply without the tool (the core takes the final words).
+3. **Self-check and finish.** Before `task finish(summary, artifacts?)` or a final reply, the owner must compare the result against every brief and done-when criterion, inspect changed files and relevant tests, and run any required tests, build, lint, or other checks. It must inspect actual command results, fix failures, and rerun checks. The summary must distinguish passed checks from checks not run or blocked; it must not claim unobserved success.
    Evidence is collected by code.
 4. **Review** if set: the reviewer gets a review letter with the brief, done-when, evidence and the owner's words; it
    must inspect the current work using at least one successful, content-bearing read tool (view file, list directory,
