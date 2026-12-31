@@ -143,7 +143,13 @@ object TaskTurns {
             // news arrived while it worked (a report, an answer): it reads them before the task can close
             c.db.pendingLetters().any { l -> l.to == m.id && l.taskId == t.id && letters.none { it.id == l.id } } ->
                 TaskEngine.update(t.copy(status = TaskStatus.WAITING, note = "reading new reports"))
-            out.status == "done" && out.text.isNotBlank() -> TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
+            out.status == "done" && out.text.isNotBlank() -> {
+                if (missingRequiredVerification(t.doneWhen, msgs)) {
+                    TaskEngine.failed(t, "required verification was not observed: run the test/build/lint check and inspect its successful result before finishing")
+                } else {
+                    TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
+                }
+            }
             t.attempts < 2 -> {
                 // a cut turn runs once more (never after an outward action: Phase 4's broker marks those)
                 TaskEngine.update(t.copy(status = TaskStatus.TODO, note = "retrying after: ${out.error?.take(80) ?: out.status}"))
@@ -213,6 +219,25 @@ object TaskTurns {
             }
         }
     }
+
+    /** A done-when criterion explicitly requiring a check must be backed by a successful shell/tool command. */
+    internal fun requiresVerificationCommand(doneWhen: String?): Boolean =
+        doneWhen?.let {
+            Regex("""\\b(tests?|test suite|build passes|build succeeds|lint|type.?check|compile succeeds|ci passes|verification)\\b""",
+                RegexOption.IGNORE_CASE).containsMatchIn(it)
+        } ?: false
+
+    internal fun hasSuccessfulVerificationCommand(msgs: List<ChatMessage>): Boolean =
+        msgs.filter { it.role == MessageRole.ASSISTANT }
+            .flatMap { it.toolCalls }
+            .any { call ->
+                call.toolType == ToolType.BASH &&
+                    call.status.equals("SUCCESS", ignoreCase = true) &&
+                    (call.exitCode ?: 0) == 0
+            }
+
+    internal fun missingRequiredVerification(doneWhen: String?, msgs: List<ChatMessage>): Boolean =
+        requiresVerificationCommand(doneWhen) && !hasSuccessfulVerificationCommand(msgs)
 
     /** Count only successful, content-bearing read/inspection tools; writes and opaque tools are not review evidence. */
     internal fun inspectionToolCallIds(msgs: List<ChatMessage>): Set<String> =
