@@ -90,6 +90,7 @@ type repoSkill struct {
 	ID          string `json:"id"`   // folder name in the agent's skills folder
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	NamePresent bool   `json:"name_present"`
 	Compatible  bool   `json:"compatible"`
 	CompatibilityReason string `json:"compatibility_reason,omitempty"`
 	Exists      bool   `json:"exists"`      // the agent already has a skill folder with this id
@@ -1184,6 +1185,7 @@ func describeRepoSkills(snap repoSnapshot, r Repo, dirs []string, fixed map[stri
 			s := repoSkill{Path: d}
 			if text, err := snap.read(p); err == nil {
 				s.Name, s.Description = parseFrontmatter(text)
+				s.NamePresent = strings.TrimSpace(s.Name) != ""
 			}
 			out[i] = s
 		}(i, d)
@@ -2435,13 +2437,13 @@ func describeRepoSkills(snap repoSnapshot, r Repo, dirs []string, fixed map[stri
 )
 
 // skillCompatibility checks discoverability requirements for the selected agent, not just file-format presence.
-func skillCompatibility(agent, name, description string) (bool, string) {
+func skillCompatibility(agent, name, description string, namePresent bool) (bool, string) {
 	if strings.TrimSpace(description) == "" {
 		return false, "SKILL.md belum memiliki description pada YAML frontmatter; agent tidak dapat menemukan skill secara otomatis."
 	}
 	switch agent {
 	case "codex":
-		if strings.TrimSpace(name) == "" {
+		if !namePresent || strings.TrimSpace(name) == "" {
 			return false, "Codex memerlukan field name dan description pada frontmatter SKILL.md."
 		}
 	case "dsh":
@@ -2488,7 +2490,7 @@ func (a *AgentSkills) inspect(source, agent string) (map[string]interface{}, err
 	}
 	skills := describeRepoSkills(snap, src.Repo, dirs, nil)
 	for i := range skills {
-		skills[i].Compatible, skills[i].CompatibilityReason = skillCompatibility(agent, skills[i].Name, skills[i].Description)
+		skills[i].Compatible, skills[i].CompatibilityReason = skillCompatibility(agent, skills[i].Name, skills[i].Description, skills[i].NamePresent)
 	}
 	if dir, err := a.skillsDir(agent); err == nil {
 		for i := range skills {
