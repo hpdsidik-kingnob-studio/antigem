@@ -349,6 +349,9 @@ func TestAgentSkillsBatchHTTPPartialResults(t *testing.T) {
 	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
 		t.Fatalf("install partial results: %#v", results)
 	}
+	if paths, ok := results[0].(map[string]interface{})["paths"].([]interface{}); !ok || len(paths) != 1 || paths[0] != "a" {
+		t.Fatalf("install result should identify selected skill path: %#v", results[0])
+	}
 	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "a", skillFile)); err != nil { t.Fatalf("successful source was not installed: %v", err) }
 	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "b")); !os.IsNotExist(err) { t.Fatal("unselected skill was installed") }
 }
