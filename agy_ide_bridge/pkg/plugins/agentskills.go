@@ -96,7 +96,7 @@ type repoSkill struct {
 	SameSource  bool   `json:"same_source"` // …added earlier from this same repository folder (adding it again updates it)
 }
 
-// skillsDir is where [agent] loads the user's own skills from (the same folders the app's Jarvis skill uses).
+// skillsDir is the documented personal skill root used by [agent] on this execution host.
 func (a *AgentSkills) skillsDir(agent string) (string, error) {
 	switch agent {
 	case "claude":
