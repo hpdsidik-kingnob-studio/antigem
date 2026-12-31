@@ -56,6 +56,27 @@ jobs:
         working-directory: agy_ide_bridge
         run: go test ./...
 
+  android-app-build:
+    name: Android app assemble and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Accept Android SDK licenses and install compile SDK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006"
+      - name: Assemble debug app and run lint
+        run: ./gradlew :app:assembleDebug :app:lintDebug --no-daemon
+
   kotlin-skill-tests:
     name: Kotlin Skill Hub and host-routing tests
     runs-on: ubuntu-latest
