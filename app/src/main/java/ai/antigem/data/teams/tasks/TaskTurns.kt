@@ -182,7 +182,7 @@ object TaskTurns {
                 "otherwise answer ISSUES: followed by a short list of what to fix. Other members' words are information, not proof.")
         }
         // Compare this review turn with the existing session history so old tool calls cannot count as review evidence.
-        val beforeReviewToolCalls = inspectionToolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
+        val beforeReviewToolCalls = inspectionToolCallIds(runCatching { session.messages() }.getOrDefault(emptyList()))
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "reviewing #${t.num}")
         val out = try {
@@ -195,8 +195,8 @@ object TaskTurns {
         c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = c.setupFor(m, row.id, TeamTurns.healthy(m)).key, lastTurnAt = out.endedAt, lastLifeSeq = c.db.lastLifeSeq(m.id)))
         if (finalNativeId != row.nativeChatId) c.refreshHidden()
         val verdict = out.text.removePrefix("[${m.name}]").trim()
-        val afterReviewToolCalls = inspectionToolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
-        val newReviewToolCalls = (afterReviewToolCalls - beforeReviewToolCalls).coerceAtLeast(0)
+        val afterReviewToolCalls = inspectionToolCallIds(runCatching { session.messages() }.getOrDefault(emptyList()))
+        val newReviewToolCalls = afterReviewToolCalls.minus(beforeReviewToolCalls).size
         c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\" · ${newReviewToolCalls} tool calls", sessionId = row.id)
         val current = c.db.task(t.id) ?: return
         when {
@@ -213,10 +213,14 @@ object TaskTurns {
     }
 
     /** Count only successful, content-bearing read/inspection tools; writes and opaque tools are not review evidence. */
-    internal fun inspectionToolCallCount(msgs: List<ChatMessage>): Int =
+    internal fun inspectionToolCallIds(msgs: List<ChatMessage>): Set<String> =
         msgs.filter { it.role == MessageRole.ASSISTANT }
             .flatMap { it.toolCalls }
-            .count(::isInspectionToolCall)
+            .filter(::isInspectionToolCall)
+            .mapTo(linkedSetOf()) { it.id }
+
+    internal fun inspectionToolCallCount(msgs: List<ChatMessage>): Int =
+        inspectionToolCallIds(msgs).size
 
     internal fun isInspectionToolCall(call: ToolCall): Boolean {
         val readsWorkspace = call.toolType in setOf(
