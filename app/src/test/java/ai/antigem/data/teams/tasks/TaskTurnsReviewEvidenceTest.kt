@@ -32,11 +32,21 @@ class TaskTurnsReviewEvidenceTest {
         val success = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
             ToolCall(toolType = ToolType.BASH, command = "./gradlew test", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
         ))
-        assertFalse(TaskTurns.hasSuccessfulVerificationCommand(listOf(failed)))
+        assertFalse(TaskTurns.hasSuccessfulVerificationCommand(listOf(failed), "tests pass"))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(failed)))
         assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(success)))
         assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(success), setOf(success.toolCalls.single().id)))
         assertFalse(TaskTurns.missingRequiredVerification("write documentation", listOf(failed)))
+
+        val unrelated = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "echo hello", status = "SUCCESS", exitCode = 0, output = "hello")
+        ))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(unrelated)))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass and build succeeds", listOf(success)))
+        val build = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew assembleDebug", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
+        ))
+        assertFalse(TaskTurns.missingRequiredVerification("tests pass and build succeeds", listOf(success, build)))
     }
 
     @Test fun passWithNewInspectionCallsIsAllowedForVerdictHandling() {
