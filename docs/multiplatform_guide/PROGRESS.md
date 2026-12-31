@@ -352,3 +352,6 @@ A follow-up review corrected the Claude Code edge case: its loader accepts a mis
 ### 2027-01-01 · Skill Hub partial-result attribution
 
 Batch install outcomes now echo the selected repository paths for each item. The shared Skills UI includes those paths in per-item failure messages, so duplicate source URLs or multiple selected skills no longer leave the user guessing which skill failed. Added a Go regression assertion for the returned path. Source changes committed on the feature branch; automated validation remains pending.
+### 2027-01-01 · Skill Hub Kotlin DTO coverage
+
+Added JVM unit tests for decoding the five-agent runtime compatibility response, batch install per-skill paths and partial failures, plus default handling when older bridge responses omit the new paths field. These tests are authored but not executed. Host-routing, URL-normalization and disconnected-target integration coverage remain outstanding.
