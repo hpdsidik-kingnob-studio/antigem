@@ -48,6 +48,8 @@ data class RepoSkillDto(
     val description: String = "",
     val compatible: Boolean = false,
     @SerialName("compatibility_reason") val compatibilityReason: String? = null,
+    @SerialName("compatible_agents") val compatibleAgents: List<String> = emptyList(),
+    @SerialName("incompatible_agents") val incompatibleAgents: List<String> = emptyList(),
     val exists: Boolean = false,
     @SerialName("same_source") val sameSource: Boolean = false
 )
