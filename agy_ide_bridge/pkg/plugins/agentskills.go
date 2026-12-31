@@ -37,7 +37,8 @@ type AgentSkills struct {
 	m      *Manager
 	home   string
 	agyBin func() string
-	runtimeResolvers map[string]RuntimeResolver
+	runtimeResolvers        map[string]RuntimeResolver
+	runtimeVersionResolvers map[string]RuntimeVersionResolver
 	mu     sync.Mutex // moves into the skills folders
 	// snapshot opens a repository (tests replace it with files in memory)
 	snapshot func(r Repo, tmp string) (repoSnapshot, error)
