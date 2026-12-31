@@ -82,6 +82,15 @@ private fun toast(msg: String, ok: Boolean = true) =
     AppToastHelper.showToast(msg, if (ok) ChatToastType.SUCCESS else ChatToastType.ERROR)
 
 /** Canonicalize common GitHub source spellings before duplicate inspection requests. */
+private fun agentName(agent: AgentKind): String = when (agent) {
+    AgentKind.CLAUDE -> "Claude Code"
+    AgentKind.CODEX -> "Codex"
+    AgentKind.AGY -> "Antigravity"
+    AgentKind.OPENCODE -> "OpenCode"
+    AgentKind.DSH -> "DeepSeek Harness"
+    else -> agent.name
+}
+
 private fun normalizeSkillSourceInput(raw: String): String {
     val value = raw.trim().substringBefore('#').substringBefore('?').trimEnd('/')
     val bare = value.removePrefix("https://github.com/").removePrefix("http://github.com/")
@@ -347,6 +356,14 @@ private fun AgentSkillsContent(
                             Column(Modifier.weight(1f).padding(start = 8.dp, top = 3.dp, bottom = 3.dp)) {
                                 Text(skill.name, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                                 if (skill.description.isNotBlank()) PanelHint(skill.description)
+                                Text(
+                                    if (skill.compatible) "Kompatibel dengan ${agentName(agent)}"
+                                    else "Belum kompatibel dengan ${agentName(agent)}",
+                                    color = if (skill.compatible) accent else QuotaAmber,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                skill.compatibilityReason?.takeIf { !skill.compatible && it.isNotBlank() }?.let { PanelHint(it) }
                                 Text(skill.path.ifBlank { L.settings.agentSkills.theWholeRepository }, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                                 if (skill.exists && !skill.sameSource) Text("Nama skill bentrok: perlu konfirmasi penggantian", color = QuotaAmber, fontSize = 10.5.sp)
                                 else if (skill.sameSource) PanelHint(L.settings.agentSkills.alreadyAddedAddingItAgainUpdates)
