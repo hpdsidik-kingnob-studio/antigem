@@ -19,7 +19,7 @@ Deliver one cross-agent skill management workflow for the five supported runtime
 
 - Accept multiple GitHub repository, branch, tree and skill-folder URLs, one per line.
 - Normalize and de-duplicate URLs before requests.
-- Inspect all sources and show each source's discovered skills, source path, description, collision state and validation result.
+- Inspect all sources and show each source's discovered skills, source path, description, collision state and per-target-agent metadata compatibility.
 - Support select-all/select-none per source and across all sources.
 - Normalize common GitHub URL spellings (including bare owner/repo versus github.com URLs), remove query/fragment noise, and de-duplicate before inspection.
 - Install selected skills in one batch for the currently selected agent and host; each selected skill gets its own replacement authorization so one collision cannot authorize replacing a neighbor.
@@ -37,11 +37,17 @@ Statuses:
 - **Unsupported** — the agent/runtime explicitly cannot load this skill format or required capability.
 - **Unavailable** — the host is disconnected, permission is missing, or the runtime check failed; do not infer incompatibility.
 
-For each status, show the evidence and a short reason. Unknown must remain Unknown/Unavailable rather than being guessed as Ready.
+For each status, show the evidence, documented loader root and a short reason. Skill-level validation checks discoverability metadata for the selected target; it does not prove provider authentication or that a particular skill activated in a live session. Unknown must remain Unknown/Unavailable rather than being guessed as Ready.
 
 ### Agent support
 
-The common skill-folder installation path covers Claude Code, Codex, Antigravity, OpenCode and DeepSeek Harness. Runtime-specific enable/disable behavior remains in the Go bridge. Antigravity's plugin installer and marketplace flow stays separate. Local inference is not a skill target.
+The common SKILL.md folder format covers Claude Code, Codex, Antigravity, OpenCode and DeepSeek Harness, but each loader has its own user root:
+- Claude Code: `~/.claude/skills`
+- Codex: `~/.agents/skills` (not `CODEX_HOME/skills`; CODEX_HOME is CLI state/config)
+- Antigravity: `~/.gemini/config/skills` (the legacy `~/.gemini/antigravity/skills` remains supported by the IDE)
+- OpenCode: `~/.config/opencode/skills`
+- DeepSeek Harness: `~/.dsh/skills` (and its loader also scans `~/.agents/skills`)
+Runtime-specific enable/disable behavior remains in the Go bridge. Antigravity's plugin installer and marketplace flow stays separate. Local inference is not a skill target.
 
 ### Host and platform ownership
 
@@ -67,18 +73,20 @@ The first backend increment is now on the feature branch:
 - Added Go regression tests covering mixed successful and failed batch sources, selected-path installation, per-skill replacement consent, host executable detection, missing runtimes and disabled-agent state.
 - Added a multi-line GitHub source input to the shared Skills panel, canonical URL normalization/de-duplication, aggregate skill selection, collision warnings/confirmation, batch installation and per-source/per-skill partial-result reporting.
 - Scoped replacement consent to each selected skill in bulk installs; same-source updates remain allowed without treating them as a different-skill collision. Bulk install accepts up to the existing 300-skill repository ceiling.
-- Added a bridge compatibility endpoint that uses the active host managers to resolve Claude Code, Codex and OpenCode binaries, checks Antigravity through its configured binary path, and asks the DeepSeek Harness manager whether its managed installation exists. Disabled agents are reported as unavailable. The result explicitly does not claim provider authentication.
+- Corrected Codex and Antigravity install roots to their documented personal skill directories; OpenCode, Claude Code and DeepSeek Harness roots remain agent-native. Added regression coverage for all five paths.
+- Added per-skill discoverability checks for the selected agent: description is required across all five; Codex and DeepSeek Harness also require frontmatter name; DeepSeek Harness additionally requires a lowercase kebab-case name. The inspect response returns a compatibility flag and reason, shown beside each single-source and bulk-import skill.
+- Expanded the host compatibility endpoint to report the documented loader root and loader evidence separately from runtime presence. Disabled agents remain unavailable. This still does not prove provider authentication or live activation.
 - Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
-**Remaining:** compatibility currently proves runtime installation/resolution only. The UI clears old results when the selected host changes. It does not test provider authentication or deeper per-agent skill-loader versions/capabilities. Those must remain separate checks. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
+**Remaining:** runtime checks and documented loader roots are now distinct, and skill metadata is checked per target agent. The bridge does not yet probe exact CLI/loader versions or verify activation by asking each agent to list/load a test skill. Provider authentication remains out of scope. The UI clears old results when the selected host changes. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
 
 ## Implementation sequence
 
 1. [Done] Extend the Go bridge with batch inspect/install requests and structured per-source results, reusing the current single-source functions.
-2. [Partial] Inspect runtime availability on the execution host using each manager's binary/install resolution and disabled state. Next: report deeper loader capability separately; do not infer provider authentication from executable presence.
+2. [Done, initial] Inspect runtime availability on the execution host, report the documented loader root separately, and keep provider authentication out of scope. Exact loader-version and live activation probes remain future work.
 3. [Done] Add Kotlin DTOs and client methods with backward-compatible decoding.
 4. [Done] Upgrade the shared AgentSkillsPanel to multi-line source entry, URL normalization/de-duplication, aggregate selection, per-skill replacement confirmation, batch install and partial-result reporting. Keep the current single-source flow working.
-5. [Done, initial] Add a compatibility summary to the shared Skills page, bound to the selected host. Evidence depth still needs improvement.
+5. [Done, initial] Add a compatibility summary to the shared Skills page, bound to the selected host, with documented loader roots and per-skill metadata validation.
 6. [Partial] Add Go tests for mixed repositories, selected paths, runtime detection and disabled-agent state. Still needed: Kotlin tests for DTOs/host routing, duplicate-source normalization, collision behavior and disconnected targets.
 7. Update the user guide and phase 25 migration record after implementation.
 
