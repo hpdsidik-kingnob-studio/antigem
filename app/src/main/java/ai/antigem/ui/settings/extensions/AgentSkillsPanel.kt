@@ -290,6 +290,7 @@ private fun AgentSkillsContent(
                 )
             }
             PanelHint(check.reason)
+            check.runtimeVersion?.takeIf { it.isNotBlank() }?.let { PanelHint("Versi runtime: $it") }
             if (check.skillRoot.isNotBlank()) {
                 Text("Root skill: ${check.skillRoot}", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
