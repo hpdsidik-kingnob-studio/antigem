@@ -59,6 +59,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ai.antigem.data.skills.AgentSkillDto
 import ai.antigem.data.skills.AgentSkillsClient
+import ai.antigem.data.skills.AgentSkillsBatchInspectResponse
 import ai.antigem.data.skills.RepoSkillsInspectResponse
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.theme.QuotaAmber
@@ -130,6 +131,11 @@ private fun AgentSkillsContent(
     var confirmRemove by remember { mutableStateOf<AgentSkillDto?>(null) }
 
     var source by remember { mutableStateOf("") }
+    var batchText by rememberSaveable { mutableStateOf("") }
+    var batchFound by remember { mutableStateOf<AgentSkillsBatchInspectResponse?>(null) }
+    var batchInspecting by remember { mutableStateOf(false) }
+    var batchError by remember { mutableStateOf<String?>(null) }
+    val batchPicked = remember { mutableStateMapOf<String, Boolean>() }
     var inspecting by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf<RepoSkillsInspectResponse?>(null) }
     var findError by remember { mutableStateOf<String?>(null) }
@@ -139,13 +145,16 @@ private fun AgentSkillsContent(
     var installing by remember { mutableStateOf(false) }
 
     if (agent != AgentKind.AGY) {
-        ai.antigem.ui.settings.agents.AgentEditGuard(source.isNotBlank() && !installing) {
+        ai.antigem.ui.settings.agents.AgentEditGuard((source.isNotBlank() || batchText.isNotBlank()) && !installing && !batchInspecting) {
             source = ""
+            batchText = ""
+            batchFound = null
+            batchPicked.clear()
             found = null
             picked.clear()
         }
     }
-    androidx.compose.runtime.SideEffect { onEditing(source.isNotBlank(), installing) }
+    androidx.compose.runtime.SideEffect { onEditing(source.isNotBlank() || batchText.isNotBlank(), installing || batchInspecting) }
 
     suspend fun reload() {
         loading = true
@@ -220,6 +229,121 @@ private fun AgentSkillsContent(
         AgentKind.DSH -> Modifier.searchableSetting(SettingsSection.DSH_PAGE, L.settings.extensions.filter, keywords = "enabled disabled skills", page = "SKILLS")
         else -> Modifier
     }
+    ClaudeCard(importTag) {
+        ToolTarget(agent, project = null)
+        PanelTitle("Import banyak repository GitHub")
+        PanelHint("Tempel beberapa URL atau owner/repo, satu sumber per baris. Skill dari semua sumber akan digabung untuk dipilih.")
+        OutlinedTextField(
+            value = batchText,
+            onValueChange = { batchText = it; batchFound = null; batchError = null; batchPicked.clear() },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !batchInspecting && !installing,
+            minLines = 3,
+            maxLines = 6,
+            placeholder = { Text("owner/repo\nhttps://github.com/owner/repo/tree/main/skills") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+        )
+        SettingsActions {
+            Button(
+                onClick = {
+                    val sources = batchText.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                    if (sources.isEmpty() || batchInspecting) return@Button
+                    batchInspecting = true
+                    batchFound = null
+                    batchError = null
+                    scope.launch {
+                        endpoint.forCurrentHost { AgentSkillsClient.inspectBatch(agent, sources.toList()) }
+                            .onSuccess { result ->
+                                batchFound = result
+                                batchPicked.clear()
+                                result.results.filter { it.success }.forEach { item ->
+                                    item.skills.forEach { skill -> batchPicked[item.source + "\n" + skill.path] = true }
+                                }
+                            }
+                            .onFailure { batchError = it.message ?: L.settings.agentSkills.couldNotReadTheRepository }
+                        batchInspecting = false
+                    }
+                },
+                enabled = batchText.isNotBlank() && !batchInspecting && !installing,
+                colors = ButtonDefaults.buttonColors(containerColor = accent)
+            ) {
+                if (batchInspecting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                else Text("Periksa semua sumber")
+            }
+        }
+        batchError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+        batchFound?.let { result ->
+            val available = result.results.filter { it.success && it.skills.isNotEmpty() }
+            val selectedCount = batchPicked.values.count { it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${available.sumOf { it.skills.size }} skill ditemukan · $selectedCount dipilih", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    val select = selectedCount < available.sumOf { it.skills.size }
+                    available.forEach { item -> item.skills.forEach { skill -> batchPicked[item.source + "\n" + skill.path] = select } }
+                }, enabled = !installing) { Text(if (selectedCount < available.sumOf { it.skills.size }) L.common.selectAll else L.settings.agentSkills.selectNone) }
+            }
+            result.results.forEach { item ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                Text(item.source, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                if (!item.success) {
+                    Text(item.error ?: "Gagal memeriksa sumber ini", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                } else if (item.skills.isEmpty()) {
+                    PanelHint("Tidak ada SKILL.md yang ditemukan.")
+                    pluginHint(agent, item.pluginKinds)?.let { PanelHint(it) }
+                } else {
+                    item.skills.forEach { skill ->
+                        val key = item.source + "\n" + skill.path
+                        Row(
+                            Modifier.fillMaxWidth().settingsToggle(batchPicked[key] == true, { batchPicked[key] = it }, role = Role.Checkbox, enabled = !installing),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(batchPicked[key] == true, onCheckedChange = null, enabled = !installing)
+                            Column(Modifier.weight(1f).padding(start = 8.dp, top = 3.dp, bottom = 3.dp)) {
+                                Text(skill.name, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                if (skill.description.isNotBlank()) PanelHint(skill.description)
+                                Text(skill.path.ifBlank { L.settings.agentSkills.theWholeRepository }, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                                if (skill.exists && !skill.sameSource) Text("Nama skill bentrok: perlu konfirmasi penggantian", color = QuotaAmber, fontSize = 10.5.sp)
+                                else if (skill.sameSource) PanelHint(L.settings.agentSkills.alreadyAddedAddingItAgainUpdates)
+                            }
+                        }
+                    }
+                }
+            }
+            val selectedItems = available.mapNotNull { item ->
+                val paths = item.skills.filter { batchPicked[item.source + "\n" + it.path] == true }.map { it.path }
+                if (paths.isEmpty()) null else item.source to paths
+            }
+            val hasCollision = available.any { item -> item.skills.any { batchPicked[item.source + "\n" + it.path] == true && it.exists && !it.sameSource } }
+            SettingsActions {
+                Button(
+                    onClick = {
+                        val apply: () -> Unit = {
+                            installing = true
+                            scope.launch {
+                                endpoint.forCurrentHost { AgentSkillsClient.installBatch(agent, selectedItems, replace = hasCollision) }
+                                    .onSuccess { response ->
+                                        val ok = response.results.filter { it.success }
+                                        val failed = response.results.filterNot { it.success }
+                                        toast("Sumber berhasil: ${ok.size}; gagal: ${failed.size}. Skill terpasang: ${ok.sumOf { it.installed.size }}.")
+                                        if (failed.isNotEmpty()) batchError = failed.joinToString("\n") { "${it.source}: ${it.error ?: "gagal"}" }
+                                        batchFound = null
+                                        batchText = ""
+                                        batchPicked.clear()
+                                        reload()
+                                    }
+                                    .onFailure { batchError = it.message ?: L.settings.agentSkills.couldNotAddTheSkills }
+                                installing = false
+                            }
+                        }
+                        if (hasCollision) replace = apply else apply()
+                    },
+                    enabled = selectedItems.isNotEmpty() && !installing,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent)
+                ) { Text(if (installing) L.settings.agentSkills.adding else "Pasang $selectedCount skill") }
+                TextButton(onClick = { batchFound = null; batchPicked.clear() }, enabled = !installing) { Text(L.common.cancel) }
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
     ClaudeCard(importTag) {
         ToolTarget(agent, project = null)
         PanelTitle(L.settings.agentSkills.addSkillsFromGithub)
