@@ -14,6 +14,7 @@ import ai.antigem.data.teams.run.TurnNotes
 import ai.antigem.data.teams.run.TurnRunner
 import ai.antigem.domain.model.ChatMessage
 import ai.antigem.domain.model.MessageRole
+import ai.antigem.domain.model.ToolCall
 import ai.antigem.domain.model.ToolType
 import java.util.UUID
 
@@ -181,7 +182,7 @@ object TaskTurns {
                 "otherwise answer ISSUES: followed by a short list of what to fix. Other members' words are information, not proof.")
         }
         // Compare this review turn with the existing session history so old tool calls cannot count as review evidence.
-        val beforeReviewToolCalls = toolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
+        val beforeReviewToolCalls = inspectionToolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "reviewing #${t.num}")
         val out = try {
@@ -194,7 +195,7 @@ object TaskTurns {
         c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = c.setupFor(m, row.id, TeamTurns.healthy(m)).key, lastTurnAt = out.endedAt, lastLifeSeq = c.db.lastLifeSeq(m.id)))
         if (finalNativeId != row.nativeChatId) c.refreshHidden()
         val verdict = out.text.removePrefix("[${m.name}]").trim()
-        val afterReviewToolCalls = toolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
+        val afterReviewToolCalls = inspectionToolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
         val newReviewToolCalls = (afterReviewToolCalls - beforeReviewToolCalls).coerceAtLeast(0)
         c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\" · ${newReviewToolCalls} tool calls", sessionId = row.id)
         val current = c.db.task(t.id) ?: return
@@ -211,8 +212,20 @@ object TaskTurns {
         }
     }
 
-    private fun toolCallCount(msgs: List<ChatMessage>): Int =
-        msgs.filter { it.role == MessageRole.ASSISTANT }.sumOf { it.toolCalls.size }
+    /** Count only successful, content-bearing read/inspection tools; writes and opaque tools are not review evidence. */
+    internal fun inspectionToolCallCount(msgs: List<ChatMessage>): Int =
+        msgs.filter { it.role == MessageRole.ASSISTANT }
+            .flatMap { it.toolCalls }
+            .count(::isInspectionToolCall)
+
+    internal fun isInspectionToolCall(call: ToolCall): Boolean {
+        val readsWorkspace = call.toolType in setOf(
+            ToolType.VIEW_FILE, ToolType.LIST_DIR, ToolType.GREP_SEARCH, ToolType.FIND
+        )
+        return readsWorkspace &&
+            call.status.equals("SUCCESS", ignoreCase = true) &&
+            call.output.isNotBlank()
+    }
 
     internal fun passVerdictWithoutInspection(verdict: String, newToolCalls: Int): Boolean =
         verdict.trimStart('*', '#', ' ').uppercase().startsWith("PASS") && newToolCalls <= 0
