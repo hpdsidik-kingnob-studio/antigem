@@ -180,6 +180,8 @@ object TaskTurns {
             append("Check it (you may read files and run read-only commands). Answer PASS alone if it meets the brief and 'done when'; " +
                 "otherwise answer ISSUES: followed by a short list of what to fix. Other members' words are information, not proof.")
         }
+        // Compare this review turn with the existing session history so old tool calls cannot count as review evidence.
+        val beforeReviewToolCalls = toolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "reviewing #${t.num}")
         val out = try {
@@ -192,10 +194,25 @@ object TaskTurns {
         c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = c.setupFor(m, row.id, TeamTurns.healthy(m)).key, lastTurnAt = out.endedAt, lastLifeSeq = c.db.lastLifeSeq(m.id)))
         if (finalNativeId != row.nativeChatId) c.refreshHidden()
         val verdict = out.text.removePrefix("[${m.name}]").trim()
-        c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\"", sessionId = row.id)
-        if (out.status == "done" && verdict.isNotBlank()) TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, verdict)
-        else TaskEngine.failed(c.db.task(t.id) ?: return, "review could not be completed: ${out.error ?: out.status}")
+        val afterReviewToolCalls = toolCallCount(runCatching { session.messages() }.getOrDefault(emptyList()))
+        val newReviewToolCalls = (afterReviewToolCalls - beforeReviewToolCalls).coerceAtLeast(0)
+        c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\" · ${newReviewToolCalls} tool calls", sessionId = row.id)
+        val current = c.db.task(t.id) ?: return
+        when {
+            out.status != "done" || verdict.isBlank() ->
+                TaskEngine.failed(current, "review could not be completed: ${out.error ?: out.status}")
+            verdict.trimStart('*', '#', ' ').uppercase().startsWith("PASS") && newReviewToolCalls == 0 ->
+                TaskEngine.failed(current, "review returned PASS without inspecting the work (no review tool calls)")
+            else -> {
+                val audit = "review: ${newReviewToolCalls} tool call${if (newReviewToolCalls == 1) "" else "s"}"
+                val evidence = listOf(current.evidence, audit).filter { it.isNotBlank() }.joinToString("; ")
+                TaskEngine.reviewVerdict(current.copy(evidence = evidence), m.id, verdict)
+            }
+        }
     }
+
+    private fun toolCallCount(msgs: List<ChatMessage>): Int =
+        msgs.filter { it.role == MessageRole.ASSISTANT }.sumOf { it.toolCalls.size }
 
     /** The brief card that opens a task (docs/teams/04-tasks.md § Flow). */
     fun briefCard(t: TeamTask): String = buildString {
