@@ -1,7 +1,12 @@
 package ai.antigem.data.teams.tasks
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import ai.antigem.domain.model.ChatMessage
+import ai.antigem.domain.model.MessageRole
+import ai.antigem.domain.model.ToolCall
+import ai.antigem.domain.model.ToolType
 import org.junit.Test
 
 class TaskTurnsReviewEvidenceTest {
@@ -14,5 +19,26 @@ class TaskTurnsReviewEvidenceTest {
     @Test fun passWithNewInspectionCallsIsAllowedForVerdictHandling() {
         assertFalse(TaskTurns.passVerdictWithoutInspection("PASS", 1))
         assertFalse(TaskTurns.passVerdictWithoutInspection("ISSUES: missing test", 0))
+    }
+    @Test fun onlySuccessfulContentBearingWorkspaceReadsCountAsInspection() {
+        val calls = listOf(
+            ToolCall(toolType = ToolType.VIEW_FILE, command = "view_file", status = "SUCCESS", output = "source code"),
+            ToolCall(toolType = ToolType.LIST_DIR, command = "list_dir", status = "SUCCESS", output = "src/"),
+            ToolCall(toolType = ToolType.BASH, command = "bash", status = "SUCCESS", output = "cat source.kt"),
+            ToolCall(toolType = ToolType.VIEW_FILE, command = "view_file", status = "FAILED", output = "permission denied"),
+            ToolCall(toolType = ToolType.GREP_SEARCH, command = "grep", status = "SUCCESS", output = ""),
+            ToolCall(toolType = ToolType.MCP, command = "mcp", status = "SUCCESS", output = "opaque result")
+        )
+        val assistant = ChatMessage(conversationId = "review", role = MessageRole.ASSISTANT, content = "", toolCalls = calls)
+        assertEquals(2, TaskTurns.inspectionToolCallCount(listOf(assistant)))
+    }
+
+    @Test fun userMessagesAndOldNonReadToolCallsDoNotCountAsInspection() {
+        val write = ToolCall(toolType = ToolType.EDIT_FILE, command = "edit", status = "SUCCESS", output = "changed")
+        val user = ChatMessage(conversationId = "review", role = MessageRole.USER, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.VIEW_FILE, command = "view", status = "SUCCESS", output = "text")
+        ))
+        val assistant = ChatMessage(conversationId = "review", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(write))
+        assertEquals(0, TaskTurns.inspectionToolCallCount(listOf(user, assistant)))
     }
 }
