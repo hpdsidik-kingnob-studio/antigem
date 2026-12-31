@@ -63,12 +63,12 @@ The first backend increment is now on the feature branch:
 - Added `POST /api/agent-skills/inspect-batch` with independent per-source success/error results and a 1–50 source bound.
 - Added `POST /api/agent-skills/install-batch` with independent per-source install results; a failed source does not prevent later sources from being attempted.
 - Added Kotlin request/response DTOs and `AgentSkillsClient.inspectBatch` / `installBatch`, retaining `StorageEndpoint.forCurrentHost` as the caller-owned routing boundary.
-- Added a Go HTTP regression test covering mixed successful and failed sources and selected-path installation.
+- Added Go regression tests covering mixed successful and failed batch sources, selected-path installation, host executable detection, missing runtimes and disabled-agent state.
 - Added a multi-line GitHub source input to the shared Skills panel, aggregate skill selection, collision warnings/confirmation, batch installation and per-source partial-result reporting.
 - Added a bridge compatibility endpoint that uses the active host managers to resolve Claude Code, Codex and OpenCode binaries, checks Antigravity through its configured binary path, and asks the DeepSeek Harness manager whether its managed installation exists. Disabled agents are reported as unavailable. The result explicitly does not claim provider authentication.
 - Added a compatibility summary to the shared Skills panel and documented the bulk-import workflow in the in-app guide.
 
-**Remaining:** compatibility currently proves runtime installation/resolution only. It does not test provider authentication or deeper per-agent skill-loader versions/capabilities. Those must remain separate checks. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
+**Remaining:** compatibility currently proves runtime installation/resolution only. The UI clears old results when the selected host changes. It does not test provider authentication or deeper per-agent skill-loader versions/capabilities. Those must remain separate checks. Kotlin tests have not been added. No build, compile, test, lint or install command has been run. Added tests have not been executed.
 
 ## Implementation sequence
 
@@ -77,7 +77,7 @@ The first backend increment is now on the feature branch:
 3. [Done] Add Kotlin DTOs and client methods with backward-compatible decoding.
 4. [Done] Upgrade the shared AgentSkillsPanel to multi-line source entry, aggregate selection, batch install and partial-result reporting. Keep the current single-source flow working.
 5. [Done, initial] Add a compatibility summary to the shared Skills page, bound to the selected host. Evidence depth still needs improvement.
-6. Add Go and Kotlin tests for mixed repositories, duplicate URLs, collisions, partial failures, disconnected targets, all five agent IDs and host routing.
+6. [Partial] Add Go tests for mixed repositories, selected paths, runtime detection and disabled-agent state. Still needed: Kotlin tests for DTOs/host routing, duplicate-source normalization, collision behavior and disconnected targets.
 7. Update the user guide and phase 25 migration record after implementation.
 
 ## Acceptance
