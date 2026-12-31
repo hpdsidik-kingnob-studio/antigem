@@ -7,6 +7,19 @@ import (
 	"testing"
 )
 
+func TestProbeRuntimeVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test uses a POSIX executable")
+	}
+	bin := filepath.Join(t.TempDir(), "agent")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf 'agent 1.2.3\\n'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := probeRuntimeVersion(bin); got != "agent 1.2.3" {
+		t.Fatalf("version = %q, want %q", got, "agent 1.2.3")
+	}
+}
+
 func TestAgentCompatibilityReportsOnlyHostExecutables(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("test uses POSIX executable permissions")
