@@ -259,7 +259,7 @@ object TaskTurns {
             .flatMap { it.toolCalls }
             .filter { call ->
                 call.id !in excludedToolCallIds && call.toolType == ToolType.BASH &&
-                    call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0
+                    call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0 && call.command.isNotBlank() && call.output.isNotBlank()
             }.map { it.command.lowercase() }
         fun matches(kind: String, command: String): Boolean = when (kind) {
             // Gradle task names commonly embed the category (e.g. testDebugUnitTest / assembleDebug).
