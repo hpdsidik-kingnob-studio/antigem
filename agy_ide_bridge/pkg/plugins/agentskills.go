@@ -186,8 +186,8 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "results": results})
 	case "/install-batch":
-		if len(body.Items) == 0 || len(body.Items) > 50 {
-			replyErr(w, errors.New("provide between 1 and 50 install sources"))
+		if len(body.Items) == 0 || len(body.Items) > maxRepoSkills {
+			replyErr(w, fmt.Errorf("provide between 1 and %d selected skills", maxRepoSkills))
 			return
 		}
 		results := make([]map[string]interface{}, 0, len(body.Items))
