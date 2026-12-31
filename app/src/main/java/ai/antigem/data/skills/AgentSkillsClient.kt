@@ -115,6 +115,23 @@ data class AgentSkillsBatchInstallResponse(
 )
 
 @Serializable
+data class AgentRuntimeCompatibility(
+    val id: String = "",
+    val status: String = "unavailable",
+    @SerialName("executable_found") val executableFound: Boolean = false,
+    val executable: String? = null,
+    @SerialName("skill_format") val skillFormat: String = "",
+    val reason: String = ""
+)
+
+@Serializable
+data class AgentCompatibilityResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val agents: List<AgentRuntimeCompatibility> = emptyList()
+)
+
+@Serializable
 private data class SimpleReply(val success: Boolean = false, val error: String? = null, val output: String? = null)
 
 @Serializable
@@ -165,6 +182,15 @@ object AgentSkillsClient {
 
     private suspend inline fun <reified T> post(path: String, body: kotlinx.serialization.json.JsonObject, slow: Boolean = true): T =
         json.decodeFromString(send(Request.Builder().url(url(path)).post(body.toString().toRequestBody(jsonType)).build(), slow))
+
+    /** Checks actual CLI availability on the currently selected execution host; this is not an auth check. */
+    suspend fun compatibility(): Result<AgentCompatibilityResponse> = runCatching {
+        val res: AgentCompatibilityResponse = json.decodeFromString(
+            send(Request.Builder().url(url("/compatibility")).get().build(), slow = false)
+        )
+        if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotListTheSkills)
+        res
+    }
 
     suspend fun list(agent: AgentKind): Result<AgentSkillsListResponse> = runCatching {
         val res: AgentSkillsListResponse = json.decodeFromString(send(Request.Builder().url(url("/?agent=" + agentId(agent))).get().build(), slow = false))
