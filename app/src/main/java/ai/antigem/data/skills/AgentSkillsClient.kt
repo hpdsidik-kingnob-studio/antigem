@@ -220,7 +220,7 @@ object AgentSkillsClient {
         agent: AgentKind,
         items: List<Triple<String, List<String>, Boolean>>
     ): Result<AgentSkillsBatchInstallResponse> = runCatching {
-        require(items.isNotEmpty() && items.size <= 50) { "Pilih 1–50 sumber GitHub." }
+        require(items.isNotEmpty() && items.size <= 300) { "Pilih 1–300 skill." }
         val res: AgentSkillsBatchInstallResponse = post("/install-batch", buildJsonObject {
             put("agent", agentId(agent))
             put("items", kotlinx.serialization.json.buildJsonArray {
