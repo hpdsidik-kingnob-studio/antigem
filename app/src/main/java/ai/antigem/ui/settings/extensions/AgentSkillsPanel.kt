@@ -253,10 +253,10 @@ private fun AgentSkillsContent(
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
                 Text(agentName, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(
-                    if (check.status == "ready") "Ready" else "Setup needed",
+                    when (check.status) { "ready" -> "Ready"; "setup_needed" -> "Setup needed"; else -> "Unavailable" },
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (check.status == "ready") accent else QuotaAmber
+                    color = when (check.status) { "ready" -> accent; "setup_needed" -> QuotaAmber; else -> MaterialTheme.colorScheme.error }
                 )
             }
             PanelHint(check.reason)
