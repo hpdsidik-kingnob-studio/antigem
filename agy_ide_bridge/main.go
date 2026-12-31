@@ -660,6 +660,20 @@ func run(options devicelink.Options, args []string) int {
 			return bin, "ready", "Instalasi DeepSeek Harness terdeteksi oleh manager host; autentikasi provider belum diperiksa."
 		},
 	})
+	agentSkills.SetRuntimeVersionResolvers(map[string]plugins.RuntimeVersionResolver{
+		"codex": func(bin string) string {
+			if codexMgr == nil { return "" }
+			return codexMgr.Version(bin)
+		},
+		"opencode": func(bin string) string {
+			if openCodeMgr == nil { return "" }
+			return openCodeMgr.Version(bin)
+		},
+		"dsh": func(string) string {
+			if dshMgr == nil { return "" }
+			return dshMgr.Version()
+		},
+	})
 	// Codex's custom providers learn what a model can do from the models.dev catalog OpenCode's providers use
 	if codexMgr != nil && openCodeMgr != nil {
 		oc := openCodeMgr
