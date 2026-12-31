@@ -634,6 +634,33 @@ func run(options devicelink.Options, args []string) int {
 		}
 		return hub.InstallerAgyPath()
 	})
+	agentSkills.SetRuntimeResolvers(map[string]plugins.RuntimeResolver{
+		"claude": func() (string, string, string) {
+			if claudeMgr == nil { return "", "unavailable", "Claude Code dinonaktifkan pada host ini." }
+			bin, err := claudeMgr.ResolveBinary()
+			if err != nil { return "", "setup_needed", err.Error() }
+			return bin, "ready", "Claude Code CLI berhasil di-resolve oleh manager host; autentikasi provider belum diperiksa."
+		},
+		"codex": func() (string, string, string) {
+			if codexMgr == nil { return "", "unavailable", "Codex dinonaktifkan pada host ini." }
+			bin, err := codexMgr.ResolveBinary()
+			if err != nil { return "", "setup_needed", err.Error() }
+			return bin, "ready", "Codex CLI berhasil di-resolve oleh manager host; autentikasi provider belum diperiksa."
+		},
+		"opencode": func() (string, string, string) {
+			if openCodeMgr == nil { return "", "unavailable", "OpenCode dinonaktifkan pada host ini." }
+			bin, err := openCodeMgr.ResolveBinary()
+			if err != nil { return "", "setup_needed", err.Error() }
+			return bin, "ready", "OpenCode CLI berhasil di-resolve oleh manager host; autentikasi provider belum diperiksa."
+		},
+		"dsh": func() (string, string, string) {
+			if dshMgr == nil { return "", "unavailable", "DeepSeek Harness dinonaktifkan pada host ini." }
+			if !dshMgr.Installed() { return "", "setup_needed", "DeepSeek Harness belum terpasang pada host ini." }
+			bin := dshMgr.BinPath
+			if bin == "" { bin = filepath.Join(cfg.HomeDir, ".local", "share", "dsh") }
+			return bin, "ready", "Instalasi DeepSeek Harness terdeteksi oleh manager host; autentikasi provider belum diperiksa."
+		},
+	})
 	// Codex's custom providers learn what a model can do from the models.dev catalog OpenCode's providers use
 	if codexMgr != nil && openCodeMgr != nil {
 		oc := openCodeMgr
