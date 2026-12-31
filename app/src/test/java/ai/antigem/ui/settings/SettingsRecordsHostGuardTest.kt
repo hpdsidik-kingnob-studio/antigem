@@ -10,7 +10,7 @@ class SettingsRecordsHostGuardTest {
     @Test
     fun rejectsQueuedActionWhenHostAlreadyChanged() = runBlocking {
         var invoked = false
-        val result = executeForCurrentHost(
+        val result = executeForCurrentHost<String>(
             isCurrent = { false },
             request = { invoked = true; Result.success("wrong host") }
         )
