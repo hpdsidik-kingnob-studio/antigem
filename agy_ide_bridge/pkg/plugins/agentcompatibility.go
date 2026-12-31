@@ -68,6 +68,9 @@ func (a *AgentSkills) compatibility() []agentRuntimeCheck {
 			if path != "" {
 				check.Executable = path
 			}
+			if check.RuntimeAvailable {
+				check.Reason = strings.TrimSpace(check.Reason + " Loader SKILL.md didokumentasikan pada root " + check.SkillRoot + "; autentikasi dan aktivasi skill spesifik belum diuji.")
+			}
 		} else {
 			path, found := findAgentExecutable(item.command)
 			check.RuntimeAvailable = found
