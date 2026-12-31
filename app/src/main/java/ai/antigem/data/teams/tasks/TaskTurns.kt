@@ -248,6 +248,8 @@ object TaskTurns {
         }
     }
 
+    private fun String.equalsAny(values: Array<out String>): Boolean = values.any { equals(it, ignoreCase = true) }
+
     internal fun hasSuccessfulVerificationCommand(
         msgs: List<ChatMessage>,
         doneWhen: String?,
@@ -261,14 +263,35 @@ object TaskTurns {
                 call.id !in excludedToolCallIds && call.toolType == ToolType.BASH &&
                     call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0 && call.command.isNotBlank() && call.output.isNotBlank()
             }.map { it.command.lowercase() }
-        fun matches(kind: String, command: String): Boolean = when (kind) {
-            // Gradle task names commonly embed the category (e.g. testDebugUnitTest / assembleDebug).
-            "test" -> listOf("test", "check", "verify").any { it in command }
-            "build" -> listOf("build", "assemble", "compile").any { it in command }
-            "lint" -> listOf("lint", "ktlint", "detekt").any { it in command }
-            "typecheck" -> listOf("typecheck", "type-check", "type_check", "tsc").any { it in command }
-            "ci" -> listOf("gh run", "gh workflow", "act ", " ci").any { it in command }
-            else -> listOf("test", "check", "verify", "build", "assemble", "compile", "lint", "detekt", "ktlint", "typecheck", "tsc").any { it in command }
+        fun matches(kind: String, command: String): Boolean {
+            // Ignore output-only commands: printing the word "test" is not running a test.
+            val segments = command.split(Regex("""&&|\\|\\||[;|]"""))
+            return segments.any { segment ->
+                val tokens = Regex("""[A-Za-z0-9_.:/-]+""").findAll(segment).map { it.value }.toList()
+                if (tokens.isEmpty() || tokens.first().substringAfterLast('/').lowercase() in setOf("echo", "printf")) {
+                    false
+                } else {
+                    fun exact(vararg values: String) = tokens.any { it.equalsAny(values) }
+                    fun gradleTask(prefix: String) = tokens.any { token ->
+                        token.startsWith(prefix, ignoreCase = true) && token.length > prefix.length &&
+                            token[prefix.length].isUpperCase()
+                    }
+                    when (kind) {
+                        "test" -> exact("test", "tests", "check", "verify", "pytest", "vitest", "jest", "mocha") ||
+                            gradleTask("test") || gradleTask("check") || gradleTask("verify")
+                        "build" -> exact("build", "assemble", "compile") ||
+                            gradleTask("build") || gradleTask("assemble") || gradleTask("compile")
+                        "lint" -> exact("lint", "ktlint", "detekt", "eslint", "ruff", "golangci-lint") ||
+                            gradleTask("lint")
+                        "typecheck" -> exact("typecheck", "type-check", "type_check", "tsc", "mypy", "pyright")
+                        "ci" -> (tokens.size >= 2 && tokens[0].equals("gh", true) &&
+                            tokens[1].equalsAny(arrayOf("run", "workflow"))) || exact("act")
+                        else -> exact("test", "tests", "check", "verify", "build", "assemble", "compile", "lint",
+                            "detekt", "ktlint", "typecheck", "tsc", "pytest", "vitest", "jest", "mocha") ||
+                            listOf("test", "build", "assemble", "compile", "lint", "check", "verify").any(::gradleTask)
+                    }
+                }
+            }
         }
         return required.all { kind -> successfulCommands.any { matches(kind, it) } }
     }
