@@ -1316,6 +1316,8 @@ func (a *AgentSkills) install(agent, source string, paths []string, replace bool
 
 type installFilter struct {
 	subpath string
+	paths   []string
+}
 
 func (a *AgentSkills) installDirs(agent string, r Repo, dirs []string, ids map[string]string, replace bool, filter ...installFilter) ([]string, []string, error) {
 	dir, err := a.skillsDir(agent)
