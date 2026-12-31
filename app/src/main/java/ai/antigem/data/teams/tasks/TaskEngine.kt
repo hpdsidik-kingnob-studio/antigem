@@ -150,7 +150,7 @@ object TaskEngine {
                 settle(c.db.task(t.id)!!)
             }
             t.rework >= MAX_REWORK -> {
-                update(t.copy(status = TaskStatus.DONE, note = "done, review issues left: ${text.take(160)}", doneAt = now()))
+                update(t.copy(status = TaskStatus.FAILED, note = "review failed after ${MAX_REWORK} rework rounds: ${text.take(140)}", doneAt = null))
                 settle(c.db.task(t.id)!!)
             }
             else -> {
