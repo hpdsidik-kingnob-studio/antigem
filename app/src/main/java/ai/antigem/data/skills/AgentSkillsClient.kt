@@ -46,6 +46,8 @@ data class RepoSkillDto(
     val id: String = "",
     val name: String = "",
     val description: String = "",
+    val compatible: Boolean = false,
+    @SerialName("compatibility_reason") val compatibilityReason: String? = null,
     val exists: Boolean = false,
     @SerialName("same_source") val sameSource: Boolean = false
 )
