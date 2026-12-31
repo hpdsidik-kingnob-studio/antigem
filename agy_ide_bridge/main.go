@@ -657,7 +657,6 @@ func run(options devicelink.Options, args []string) int {
 			if dshMgr == nil { return "", "unavailable", "DeepSeek Harness dinonaktifkan pada host ini." }
 			if !dshMgr.Installed() { return "", "setup_needed", "DeepSeek Harness belum terpasang pada host ini." }
 			bin := dshMgr.BinPath
-			if bin == "" { bin = filepath.Join(cfg.HomeDir, ".local", "share", "dsh") }
 			return bin, "ready", "Instalasi DeepSeek Harness terdeteksi oleh manager host; autentikasi provider belum diperiksa."
 		},
 	})
