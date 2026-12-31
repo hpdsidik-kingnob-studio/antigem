@@ -19,6 +19,10 @@ func (a *AgentSkills) SetRuntimeResolvers(resolvers map[string]RuntimeResolver) 
 	a.runtimeResolvers = resolvers
 }
 
+func (a *AgentSkills) SetRuntimeVersionResolvers(resolvers map[string]RuntimeVersionResolver) {
+	a.runtimeVersionResolvers = resolvers
+}
+
 type agentRuntimeCheck struct {
 	ID              string `json:"id"`
 	Status          string `json:"status"`
