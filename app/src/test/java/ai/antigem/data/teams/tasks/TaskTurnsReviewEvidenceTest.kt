@@ -20,6 +20,24 @@ class TaskTurnsReviewEvidenceTest {
         assertTrue(TaskTurns.passVerdictWithoutInspection("PASS", -1))
     }
 
+    @Test fun requiredVerificationNeedsSuccessfulBashEvidence() {
+        assertTrue(TaskTurns.requiresVerificationCommand("Unit tests pass and build succeeds"))
+        assertTrue(TaskTurns.requiresVerificationCommand("Run lint before completion"))
+        assertFalse(TaskTurns.requiresVerificationCommand("Implement a new build screen"))
+        assertFalse(TaskTurns.requiresVerificationCommand(null))
+
+        val failed = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew test", status = "FAILED", exitCode = 1, output = "failed")
+        ))
+        val success = ChatMessage(conversationId = "task", role = MessageRole.ASSISTANT, content = "", toolCalls = listOf(
+            ToolCall(toolType = ToolType.BASH, command = "./gradlew test", status = "SUCCESS", exitCode = 0, output = "BUILD SUCCESSFUL")
+        ))
+        assertFalse(TaskTurns.hasSuccessfulVerificationCommand(listOf(failed)))
+        assertTrue(TaskTurns.missingRequiredVerification("tests pass", listOf(failed)))
+        assertFalse(TaskTurns.missingRequiredVerification("tests pass", listOf(success)))
+        assertFalse(TaskTurns.missingRequiredVerification("write documentation", listOf(failed)))
+    }
+
     @Test fun passWithNewInspectionCallsIsAllowedForVerdictHandling() {
         assertFalse(TaskTurns.passVerdictWithoutInspection("PASS", 1))
         assertFalse(TaskTurns.passVerdictWithoutInspection("PASS, but incomplete", 0))
