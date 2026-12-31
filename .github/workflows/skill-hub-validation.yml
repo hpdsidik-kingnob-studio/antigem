@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: skill-hub-${{ github.event.pull_request.number || github.ref }}
+  group: skill-hub-${{ github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
