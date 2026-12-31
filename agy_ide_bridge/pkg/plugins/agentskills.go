@@ -192,9 +192,17 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		results := make([]map[string]interface{}, 0, len(body.Items))
 		for _, item := range body.Items {
 			installed, replaced, err := a.install(body.Agent, item.Source, item.Paths, body.Replace)
-				result := map[string]interface{}{"source": item.Source, "installed": installed, "replaced": replaced, "success": err == nil}
-				if err != nil { result["error"] = err.Error() }
-				results = append(results, result)
+			if installed == nil {
+				installed = []string{}
+			}
+			if replaced == nil {
+				replaced = []string{}
+			}
+			result := map[string]interface{}{"source": item.Source, "installed": installed, "replaced": replaced, "success": err == nil}
+			if err != nil {
+				result["error"] = err.Error()
+			}
+			results = append(results, result)
 		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "results": results})
 	case "/inspect":
