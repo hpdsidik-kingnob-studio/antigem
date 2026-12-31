@@ -49,7 +49,7 @@ jobs:
           cache-dependency-path: agy_ide_bridge/go.sum
       - name: Test plugin and skill bridge
         working-directory: agy_ide_bridge
-        run: go test ./pkg/plugins
+        run: go test ./...
 
   kotlin-skill-tests:
     name: Kotlin Skill Hub and host-routing tests
