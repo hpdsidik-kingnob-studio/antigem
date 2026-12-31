@@ -358,3 +358,7 @@ Added JVM unit tests for decoding the five-agent runtime compatibility response,
 ### 2027-01-01 · Skill Hub automated validation workflow
 
 Added `.github/workflows/skill-hub-validation.yml` on the feature branch. It runs the Go plugin/skill package tests and the focused Kotlin JVM DTO test on pushes to this feature branch and matching pull-request changes. The Kotlin job provisions JDK 21 and Android compile SDK/NDK; it does not install or launch an app, APK or emulator. Workflow results are still pending after the workflow-file commit.
+
+### 2027-01-01 · Skill Hub focused CI passed
+
+The focused GitHub Actions run 53024925576 passed both jobs: `go test ./pkg/plugins` and the Kotlin `AgentSkillsCompatibilityDtoTest` JVM task (which compiles the app's debug Kotlin sources as part of the Gradle test task). The run includes JDK 21 and Android SDK/NDK provisioning, but does not install or launch an APK or emulator. A Kotlin Sequence emptiness-check compile error found by the earlier run was corrected in commit `e8f4275`. Host-routing, URL-normalization, disconnected-target and UI behavior integration tests, full app build, lint and device validation remain outstanding; Phase 25 acceptance remains open.
