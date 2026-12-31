@@ -74,8 +74,12 @@ turn now if you need it." The requester's task (or chat place) shows "waiting on
    Evidence is collected by code.
 4. **Review** if set: the reviewer gets a review letter with the brief, done-when, evidence and the owner's words; it
    must inspect the current work using at least one successful, content-bearing read tool (view file, list directory,
-   search, or find) in that review turn before PASS can be accepted. Shell commands, edits, failed/empty reads, and opaque
-   tools do not count. Only the exact verdict `PASS` (ignoring surrounding whitespace/Markdown emphasis) is accepted;
+   search, or find) in that review turn before PASS can be accepted. The reviewer must check each brief and done-when
+   criterion against the implementation and relevant evidence. If a criterion requires tests, a build, lint, or another
+   check, it must run that check and inspect its result; owner claims and file reads alone do not prove a check passed.
+   Missing, failed, or incomplete required checks must be reported as ISSUES. Shell commands, edits, failed/empty reads,
+   and opaque tools do not count as the minimum inspection read. Only the exact verdict `PASS` (ignoring surrounding
+   whitespace/Markdown emphasis) is accepted;
    `PASS, but...`, `PASSABLE`, and other prose are not approval. A PASS without qualifying new read evidence fails;
    unavailable or failed review sessions also fail rather than count as verified. Earlier tool calls do not count.
    ISSUES return to the owner for at most 2 rework rounds; unresolved issues after that limit fail the task.
