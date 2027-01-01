@@ -76,6 +76,13 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" "ndk;27.1.12297006"
       - name: Assemble debug app and run lint
         run: ./gradlew :app:assembleDebug :app:lintDebug --no-daemon
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigem-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   kotlin-skill-tests:
     name: Kotlin Skill Hub and host-routing tests
