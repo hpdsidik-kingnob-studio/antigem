@@ -250,7 +250,7 @@ func TestDeleteOldKeepsNewAndLookup(t *testing.T) {
 	mid := turn(t, m, proj, "c", "k-mid")
 	write(t, filepath.Join(proj, "a.txt"), "a-new\n")
 
-	p := m.projects[projectKey(proj)]
+	p = m.projects[projectKey(proj)]
 	p.mu.Lock()
 	p.find(old.ID).Time = time.Now().Add(-40 * 24 * time.Hour).UnixMilli()
 	p.mu.Unlock()
