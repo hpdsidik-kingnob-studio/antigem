@@ -235,12 +235,22 @@ func TestLargeFilesAndTracking(t *testing.T) {
 
 func TestDeleteOldKeepsNewAndLookup(t *testing.T) {
 	m, proj := setup(t)
+	// Keep the background retention worker out of this test: this test exercises
+	// explicit deletion and must not race with automatic pruning.
+	p, err := m.project(proj, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	p.lastCleanup = time.Now()
+	p.mu.Unlock()
+
 	old := turn(t, m, proj, "c", "k-old")
 	write(t, filepath.Join(proj, "a.txt"), "a-mid\n")
 	mid := turn(t, m, proj, "c", "k-mid")
 	write(t, filepath.Join(proj, "a.txt"), "a-new\n")
 
-	p := m.projects[projectKey(proj)]
+	p = m.projects[projectKey(proj)]
 	p.mu.Lock()
 	p.find(old.ID).Time = time.Now().Add(-40 * 24 * time.Hour).UnixMilli()
 	p.mu.Unlock()

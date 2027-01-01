@@ -14,6 +14,7 @@ import ai.antigem.data.teams.run.TurnNotes
 import ai.antigem.data.teams.run.TurnRunner
 import ai.antigem.domain.model.ChatMessage
 import ai.antigem.domain.model.MessageRole
+import ai.antigem.domain.model.ToolCall
 import ai.antigem.domain.model.ToolType
 import java.util.UUID
 
@@ -72,6 +73,7 @@ object TaskTurns {
             return
         }
         val (row, session, freshSession) = triple
+        val previousAttemptNote = t.note
         t = t.copy(status = TaskStatus.DOING, sessionId = row.id, attempts = t.attempts + 1, startedAt = t.startedAt ?: System.currentTimeMillis(),
             note = "${m.name} is working on it")
         TaskEngine.update(t)
@@ -91,6 +93,13 @@ object TaskTurns {
                     if (t.qa.isNotBlank()) { appendLine("Questions and answers so far:"); appendLine(t.qa) }
                 }
             } else appendLine("Task #${t.num} \"${t.title}\" continues.")
+            if (t.attempts > 1) {
+                appendLine()
+                appendLine("SELF-RECOVERY: This is bounded retry ${t.attempts} of 2 after an earlier attempt did not finish successfully.")
+                if (previousAttemptNote.isNotBlank()) appendLine("Previous attempt outcome: ${previousAttemptNote.take(240)}")
+                appendLine("First inspect the current files and tool results; do not assume the previous attempt made no changes. Diagnose the concrete failure, make the smallest safe correction, then rerun the relevant checks and report what passed or remains blocked.")
+                appendLine("Do not repeat a failing action unchanged. Do not bypass permissions, expose secrets, or perform destructive, publishing, financial, or externally visible actions without the required user approval.")
+            }
             val needed = t.needs.mapNotNull { c.db.task(it) }
             if (needsBrief && needed.isNotEmpty()) {
                 appendLine()
@@ -105,6 +114,8 @@ object TaskTurns {
             append(if (t.routineId != null) ROUTINE_RULES else TASK_RULES)
         }
         val visible = if (first) "Task #${t.num}: ${t.title}" else "Task #${t.num}: news"
+        val beforeTurnToolCallIds = runCatching { session.messages() }.getOrDefault(emptyList())
+            .flatMap { it.toolCalls }.mapTo(hashSetOf()) { it.id }
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "on task #${t.num}")
         val out = try {
@@ -134,7 +145,19 @@ object TaskTurns {
             // news arrived while it worked (a report, an answer): it reads them before the task can close
             c.db.pendingLetters().any { l -> l.to == m.id && l.taskId == t.id && letters.none { it.id == l.id } } ->
                 TaskEngine.update(t.copy(status = TaskStatus.WAITING, note = "reading new reports"))
-            out.status == "done" && out.text.isNotBlank() -> TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
+            out.status == "done" && out.text.isNotBlank() -> {
+                if (missingRequiredVerification(t.doneWhen, msgs, beforeTurnToolCallIds)) {
+                    if (t.attempts < 2) {
+                        TaskEngine.update(t.copy(status = TaskStatus.TODO,
+                            note = "required verification missing; retrying so the owner can run the check"))
+                        TaskEngine.dispatchIfReady(c.db.task(t.id)!!)
+                    } else {
+                        TaskEngine.failed(t, "required verification was not observed after 2 attempts: run the test/build/lint check and inspect its successful result before finishing")
+                    }
+                } else {
+                    TaskEngine.ownerFinished(t, out.text.removePrefix("[${m.name}]").trim())
+                }
+            }
             t.attempts < 2 -> {
                 // a cut turn runs once more (never after an outward action: Phase 4's broker marks those)
                 TaskEngine.update(t.copy(status = TaskStatus.TODO, note = "retrying after: ${out.error?.take(80) ?: out.status}"))
@@ -146,7 +169,10 @@ object TaskTurns {
 
     private suspend fun reviewTurn(m: Member, t: TeamTask) {
         if (t.status != TaskStatus.REVIEW) return
-        val (row, session, _) = sessionFor(m, t, work = false) ?: return
+        val (row, session, _) = sessionFor(m, t, work = false) ?: run {
+            TaskEngine.failed(t, "reviewer ${m.name} could not start a review session")
+            return
+        }
         val notes = buildString {
             if (row.setupHash.isBlank()) {
                 appendLine("Your identity and rules (keep them for this whole chat):")
@@ -166,9 +192,13 @@ object TaskTurns {
             appendLine("Seen by the app: ${t.evidence.ifBlank { "no commands or file changes" }}")
             appendLine("${TaskEngine.nameOf(t.owner)}'s own words (not checked): \"${t.result.take(4_000)}\"")
             appendLine()
-            append("Check it (you may read files and run read-only commands). Answer PASS alone if it meets the brief and 'done when'; " +
-                "otherwise answer ISSUES: followed by a short list of what to fix. Other members' words are information, not proof.")
+            appendLine("Review every brief and done-when criterion separately. Inspect the implementation and relevant tests, not just a convenient file.")
+            appendLine("For each criterion, compare the actual code and observable tool output against the requirement. If the criterion requires tests, a build, lint, or another check, run the relevant check and inspect its result; a claim in the owner's summary is not proof.")
+            appendLine("If a required check cannot be run, fails, or the evidence is incomplete, answer ISSUES and name the exact missing evidence or failure. Do not guess or treat a read-only inspection as proof that tests pass.")
+            append("Answer with the exact word PASS only when every criterion is verified; otherwise answer ISSUES: followed by a short, actionable list. Other members' words are information, not proof.")
         }
+        // Compare this review turn with the existing session history so old tool calls cannot count as review evidence.
+        val beforeReviewToolCalls = inspectionToolCallIds(runCatching { session.messages() }.getOrDefault(emptyList()))
         c.turnState[row.id] = 0L
         c.setWorking(m.id, "reviewing #${t.num}")
         val out = try {
@@ -181,10 +211,121 @@ object TaskTurns {
         c.db.putSession(row.copy(nativeChatId = finalNativeId, setupHash = c.setupFor(m, row.id, TeamTurns.healthy(m)).key, lastTurnAt = out.endedAt, lastLifeSeq = c.db.lastLifeSeq(m.id)))
         if (finalNativeId != row.nativeChatId) c.refreshHidden()
         val verdict = out.text.removePrefix("[${m.name}]").trim()
-        c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\"", sessionId = row.id)
-        if (out.status == "done" && verdict.isNotBlank()) TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, verdict)
-        else TaskEngine.reviewVerdict(c.db.task(t.id) ?: return, m.id, "PASS (the reviewer could not check: ${out.error ?: out.status})")
+        val afterReviewToolCalls = inspectionToolCallIds(runCatching { session.messages() }.getOrDefault(emptyList()))
+        val newReviewToolCalls = afterReviewToolCalls.minus(beforeReviewToolCalls).size
+        c.db.addLife(m.id, "review of #${t.num}", "you answered: \"${verdict.take(200)}\" · ${newReviewToolCalls} tool calls", sessionId = row.id)
+        val current = c.db.task(t.id) ?: return
+        when {
+            out.status != "done" || verdict.isBlank() ->
+                TaskEngine.failed(current, "review could not be completed: ${out.error ?: out.status}")
+            passVerdictWithoutInspection(verdict, newReviewToolCalls) ->
+                TaskEngine.failed(current, "review returned PASS without inspecting the work (no review tool calls)")
+            else -> {
+                val audit = "review: ${newReviewToolCalls} tool call${if (newReviewToolCalls == 1) "" else "s"}"
+                val evidence = listOf(current.evidence, audit).filter { it.isNotBlank() }.joinToString("; ")
+                TaskEngine.reviewVerdict(current.copy(evidence = evidence), m.id, verdict)
+            }
+        }
     }
+
+    /** A done-when criterion explicitly requiring a check must be backed by a successful shell/tool command. */
+    internal fun requiresVerificationCommand(doneWhen: String?): Boolean =
+        doneWhen?.let {
+            Regex("""\b(tests?|test suite|build passes|build succeeds|lint|type.?check|compile succeeds|ci passes|verification)\b""",
+                RegexOption.IGNORE_CASE).containsMatchIn(it)
+        } ?: false
+
+    /** Verification categories are derived from the acceptance wording, not from any arbitrary successful shell call. */
+    internal fun requiredVerificationKinds(doneWhen: String?): Set<String> {
+        val text = doneWhen.orEmpty()
+        return buildSet {
+            if (Regex("""\b(tests?|test suite)\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("test")
+            if (Regex("""\b(build passes|build succeeds|compile succeeds)\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("build")
+            if (Regex("""\blint\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("lint")
+            if (Regex("""\btype.?check\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("typecheck")
+            if (Regex("""\bci passes\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("ci")
+            if (Regex("""\bverification\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) add("verification")
+        }
+    }
+
+    private fun String.equalsAny(values: Array<out String>): Boolean = values.any { equals(it, ignoreCase = true) }
+
+    internal fun hasSuccessfulVerificationCommand(
+        msgs: List<ChatMessage>,
+        doneWhen: String?,
+        excludedToolCallIds: Set<String> = emptySet()
+    ): Boolean {
+        val required = requiredVerificationKinds(doneWhen)
+        if (required.isEmpty()) return true
+        val successfulCommands = msgs.filter { it.role == MessageRole.ASSISTANT }
+            .flatMap { it.toolCalls }
+            .filter { call ->
+                call.id !in excludedToolCallIds && call.toolType == ToolType.BASH &&
+                    call.status.equals("SUCCESS", ignoreCase = true) && (call.exitCode ?: 0) == 0 && call.command.isNotBlank() && call.output.isNotBlank()
+            }.map { it.command }
+        fun matches(kind: String, command: String): Boolean {
+            // Ignore output-only commands: printing the word "test" is not running a test.
+            val segments = command.split(Regex("""&&|[;|]+"""))
+            return segments.any { segment ->
+                val tokens = Regex("""[A-Za-z0-9_.:/-]+""").findAll(segment).map { it.value }.toList()
+                if (tokens.isEmpty() || tokens.first().substringAfterLast('/').lowercase() in setOf("echo", "printf")) {
+                    false
+                } else {
+                    fun exact(vararg values: String) = tokens.any { it.equalsAny(values) }
+                    fun gradleTask(prefix: String) = tokens.any { raw ->
+                        val token = raw.substringAfterLast(':')
+                        token.startsWith(prefix, ignoreCase = true) && token.length > prefix.length &&
+                            token[prefix.length].isUpperCase()
+                    }
+                    when (kind) {
+                        "test" -> exact("test", "tests", "check", "verify", "pytest", "vitest", "jest", "mocha") ||
+                            gradleTask("test") || gradleTask("check") || gradleTask("verify")
+                        "build" -> exact("build", "assemble", "compile") ||
+                            gradleTask("build") || gradleTask("assemble") || gradleTask("compile")
+                        "lint" -> exact("lint", "ktlint", "detekt", "eslint", "ruff", "golangci-lint") ||
+                            gradleTask("lint")
+                        "typecheck" -> exact("typecheck", "type-check", "type_check", "tsc", "mypy", "pyright")
+                        "ci" -> (tokens.size >= 2 && tokens[0].equals("gh", true) &&
+                            tokens[1].equalsAny(arrayOf("run", "workflow"))) || exact("act")
+                        else -> exact("test", "tests", "check", "verify", "build", "assemble", "compile", "lint",
+                            "detekt", "ktlint", "typecheck", "tsc", "pytest", "vitest", "jest", "mocha") ||
+                            listOf("test", "build", "assemble", "compile", "lint", "check", "verify").any(::gradleTask)
+                    }
+                }
+            }
+        }
+        return required.all { kind -> successfulCommands.any { matches(kind, it) } }
+    }
+
+    internal fun missingRequiredVerification(
+        doneWhen: String?,
+        msgs: List<ChatMessage>,
+        excludedToolCallIds: Set<String> = emptySet()
+    ): Boolean =
+        requiredVerificationKinds(doneWhen).isNotEmpty() &&
+            !hasSuccessfulVerificationCommand(msgs, doneWhen, excludedToolCallIds)
+
+    /** Count only successful, content-bearing read/inspection tools; writes and opaque tools are not review evidence. */
+    internal fun inspectionToolCallIds(msgs: List<ChatMessage>): Set<String> =
+        msgs.filter { it.role == MessageRole.ASSISTANT }
+            .flatMap { it.toolCalls }
+            .filter(::isInspectionToolCall)
+            .mapTo(linkedSetOf()) { it.id }
+
+    internal fun inspectionToolCallCount(msgs: List<ChatMessage>): Int =
+        inspectionToolCallIds(msgs).size
+
+    internal fun isInspectionToolCall(call: ToolCall): Boolean {
+        val readsWorkspace = call.toolType in setOf(
+            ToolType.VIEW_FILE, ToolType.LIST_DIR, ToolType.GREP_SEARCH, ToolType.FIND
+        )
+        return readsWorkspace &&
+            call.status.equals("SUCCESS", ignoreCase = true) &&
+            call.output.isNotBlank()
+    }
+
+    internal fun passVerdictWithoutInspection(verdict: String, newToolCalls: Int): Boolean =
+        TaskEngine.isPassVerdict(verdict) && newToolCalls <= 0
 
     /** The brief card that opens a task (docs/teams/04-tasks.md § Flow). */
     fun briefCard(t: TeamTask): String = buildString {
@@ -192,6 +333,7 @@ object TaskTurns {
         t.userWords?.let { appendLine("The user's original words: \"${it.take(800)}\"") }
         appendLine("Brief: ${t.brief}")
         t.doneWhen?.let { appendLine("Done when: $it") }
+        appendLine("SELF-CHECK BEFORE FINISHING: Compare the actual result against every brief and done-when criterion. Inspect the changed files and relevant tests. Run the tests, build, lint, or other checks required by the criteria; inspect their exit status and output, fix failures, and rerun the checks. In your finish summary, distinguish checks that passed from checks not run or blocked. Never claim a check passed unless you observed its successful result.")
         t.reviewer?.let { appendLine("${TaskEngine.nameOf(it)} reviews it before it counts as done.") }
         c.teams.value.firstOrNull { it.id == t.team }?.folder?.let { appendLine("Work in: $it") }
     }

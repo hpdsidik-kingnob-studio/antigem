@@ -47,7 +47,7 @@ Use this single ledger for both guides. Headless means the standalone Go service
 | [22 · Linked devices and headless servers](22.md) | Planned | — | — | — | — | — | — |
 | [23 · Accounts, providers and model controls](23.md) | Planned | — | — | — | — | — | — |
 | [24 · Settings, search and localization tools](24.md) | Planned | — | — | — | — | — | — |
-| [25 · MCP, plugins, skills and commands](25.md) | Planned | — | — | — | — | — | — |
+| [25 · MCP, plugins, skills and commands](25.md) | Active | Batch Skill Hub bridge/client increment on feature branch; UI and compatibility evidence pending | — | — | — | — | [Skill Hub implementation](../skill_hub/IMPLEMENTATION.md) |
 | [26 · External browser extension](26.md) | Planned | — | — | — | — | — | — |
 | [27 · Projects, files and attachments](27.md) | Planned | — | — | — | — | — | — |
 | [DL11 · Resumable transfer engine](../device_link_guide/DL11.md) | Planned | — | — | — | — | — | — |
@@ -341,3 +341,24 @@ Android's inbound sheet now offers a reviewed chat attachment action (part of DL
 ### 2026-12-30 · Local chat folder organization
 
 Shared chat models and portable history snapshots distinguish custom folders from execution workspaces. SQLite, local style choices and document picker backup are Android-owned. Main and floating windows share a database and keep independent navigation state. The existing Codex thread transition offers a client metadata callback before publication, with a no-op default for other clients. No new bridge protocol, desktop folder UI or Device Link sync. Shared history and Android database cases added. Compilation, tests, device evidence and performance measurements remain pending.
+### 2027-01-01 · Skill Hub bulk import and host compatibility
+
+The shared Skills panel now accepts multiple GitHub sources, consolidates common duplicate URL spellings, and installs selected skills as independent batch items. Replacement consent is scoped to the specific colliding skill rather than every skill from that repository. The bridge reports runtime-manager availability for the five supported agent targets on the selected execution host; this does not establish provider authentication or complete loader-version/capability compatibility. The in-app guide and beta Settings reference were updated. Draft PR #1 remains open and unmerged. Go/Kotlin tests, compilation, lint and device validation have not been run; Phase 25 acceptance remains open pending those checks and platform evidence.
+### 2027-01-01 · Skill Hub loader roots and per-skill compatibility
+
+Corrected the Codex personal skills destination to `~/.agents/skills` and Antigravity's primary personal destination to `~/.gemini/config/skills`. The shared importer checks selected-agent discoverability metadata: Codex, Antigravity, OpenCode and DeepSeek Harness require a frontmatter description; Claude Code also accepts a missing description and falls back to the first body paragraph. Codex and DeepSeek Harness require frontmatter name; DeepSeek Harness also requires lowercase kebab-case names. Both single-source and batch imports show the full five-agent compatibility matrix per skill. The host compatibility endpoint reports the documented loader root separately from runtime availability. It does not verify provider authentication, exact CLI/loader versions, or live skill activation. Regression tests were added for the metadata rules and five personal roots; they have not been run. No build, compile, test, lint or device validation was performed.
+
+A follow-up review corrected the Claude Code edge case: its loader accepts a missing frontmatter description and uses the first body paragraph for discovery, so the compatibility matrix now reports it as compatible with an explanatory note. Added a regression case and coverage for custom Claude/XDG/DSH skill roots. Updated the in-app guide, implementation notes and PR description. Source-level inspection only; no Go or Kotlin tests or compile tasks have been run.
+### 2027-01-01 · Skill Hub partial-result attribution
+
+Batch install outcomes now echo the selected repository paths for each item. The shared Skills UI includes those paths in per-item failure messages, so duplicate source URLs or multiple selected skills no longer leave the user guessing which skill failed. Added a Go regression assertion for the returned path. Source changes committed on the feature branch; automated validation remains pending.
+### 2027-01-01 · Skill Hub Kotlin DTO coverage
+
+Added JVM unit tests for decoding the five-agent runtime compatibility response, batch install per-skill paths and partial failures, plus default handling when older bridge responses omit the new paths field. These tests are authored but not executed. Host-routing, URL-normalization and disconnected-target integration coverage remain outstanding.
+### 2027-01-01 · Skill Hub automated validation workflow
+
+Added `.github/workflows/skill-hub-validation.yml` on the feature branch. It runs the Go plugin/skill package tests and the focused Kotlin JVM DTO test on pushes to this feature branch and matching pull-request changes. The Kotlin job provisions JDK 21 and Android compile SDK/NDK; it does not install or launch an app, APK or emulator. Workflow results are still pending after the workflow-file commit.
+
+### 2027-01-01 · Skill Hub focused CI passed
+
+The focused GitHub Actions run 53024925576 passed both jobs: `go test ./pkg/plugins` and the Kotlin `AgentSkillsCompatibilityDtoTest` JVM task (which compiles the app's debug Kotlin sources as part of the Gradle test task). The run includes JDK 21 and Android SDK/NDK provisioning, but does not install or launch an APK or emulator. A Kotlin Sequence emptiness-check compile error found by the earlier run was corrected in commit `e8f4275`. Host-routing, URL-normalization, disconnected-target and UI behavior integration tests, full app build, lint and device validation remain outstanding; Phase 25 acceptance remains open.

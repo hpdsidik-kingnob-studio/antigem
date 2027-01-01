@@ -37,6 +37,8 @@ type AgentSkills struct {
 	m      *Manager
 	home   string
 	agyBin func() string
+	runtimeResolvers        map[string]RuntimeResolver
+	runtimeVersionResolvers map[string]RuntimeVersionResolver
 	mu     sync.Mutex // moves into the skills folders
 	// snapshot opens a repository (tests replace it with files in memory)
 	snapshot func(r Repo, tmp string) (repoSnapshot, error)
@@ -89,11 +91,16 @@ type repoSkill struct {
 	ID          string `json:"id"`   // folder name in the agent's skills folder
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	NamePresent bool   `json:"name_present"`
+	Compatible  bool     `json:"compatible"`
+	CompatibilityReason string   `json:"compatibility_reason,omitempty"`
+	CompatibleAgents []string `json:"compatible_agents"`
+	IncompatibleAgents []string `json:"incompatible_agents"`
 	Exists      bool   `json:"exists"`      // the agent already has a skill folder with this id
 	SameSource  bool   `json:"same_source"` // …added earlier from this same repository folder (adding it again updates it)
 }
 
-// skillsDir is where [agent] loads the user's own skills from (the same folders the app's Jarvis skill uses).
+// skillsDir is the documented personal skill root used by [agent] on this execution host.
 func (a *AgentSkills) skillsDir(agent string) (string, error) {
 	switch agent {
 	case "claude":
@@ -102,12 +109,12 @@ func (a *AgentSkills) skillsDir(agent string) (string, error) {
 		}
 		return filepath.Join(a.home, ".claude", "skills"), nil
 	case "codex":
-		if d := os.Getenv("CODEX_HOME"); d != "" {
-			return filepath.Join(d, "skills"), nil
-		}
-		return filepath.Join(a.home, ".codex", "skills"), nil
+		// Codex discovers personal skills from the shared Agent Skills root, not CODEX_HOME.
+		// CODEX_HOME remains the CLI config/state directory.
+		return filepath.Join(a.home, ".agents", "skills"), nil
 	case "agy":
-		return filepath.Join(a.home, ".gemini", "antigravity", "skills"), nil
+		// The Antigravity App, CLI and IDE all load this personal skills directory.
+		return filepath.Join(a.home, ".gemini", "config", "skills"), nil
 	case "opencode":
 		if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
 			return filepath.Join(d, "opencode", "skills"), nil
@@ -135,6 +142,10 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "dir": dir, "skills": a.withState(r.Context(), agent, a.list(agent, dir))})
 		return
 	}
+	if r.Method == http.MethodGet && route == "/compatibility" {
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "agents": a.compatibility()})
+		return
+	}
 	if r.Method == http.MethodGet && route == "/agy-plugins" {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "plugins": a.agyPluginStates()})
 		return
@@ -146,6 +157,12 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Agent   string   `json:"agent"`
 		Source  string   `json:"source"`
+		Sources []string `json:"sources"`
+		Items   []struct {
+			Source  string   `json:"source"`
+			Paths   []string `json:"paths"`
+			Replace bool     `json:"replace"`
+		} `json:"items"`
 		Paths   []string `json:"paths"`
 		Replace bool     `json:"replace"`
 		ID      string   `json:"id"`
@@ -156,6 +173,45 @@ func (a *AgentSkills) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch route {
+	case "/inspect-batch":
+		if len(body.Sources) == 0 || len(body.Sources) > 50 {
+			replyErr(w, errors.New("provide between 1 and 50 GitHub sources"))
+			return
+		}
+		results := make([]map[string]interface{}, 0, len(body.Sources))
+		for _, source := range body.Sources {
+			item := map[string]interface{}{"source": source}
+				res, err := a.inspect(source, body.Agent)
+				if err != nil {
+					item["success"], item["error"] = false, err.Error()
+				} else {
+					item["success"] = true
+					for k, v := range res { item[k] = v }
+				}
+				results = append(results, item)
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "results": results})
+	case "/install-batch":
+		if len(body.Items) == 0 || len(body.Items) > maxRepoSkills {
+			replyErr(w, fmt.Errorf("provide between 1 and %d selected skills", maxRepoSkills))
+			return
+		}
+		results := make([]map[string]interface{}, 0, len(body.Items))
+		for _, item := range body.Items {
+			installed, replaced, err := a.install(body.Agent, item.Source, item.Paths, body.Replace || item.Replace)
+			if installed == nil {
+				installed = []string{}
+			}
+			if replaced == nil {
+				replaced = []string{}
+			}
+			result := map[string]interface{}{"source": item.Source, "paths": item.Paths, "installed": installed, "replaced": replaced, "success": err == nil}
+			if err != nil {
+				result["error"] = err.Error()
+			}
+			results = append(results, result)
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "results": results})
 	case "/inspect":
 		res, err := a.inspect(body.Source, body.Agent)
 		if err != nil {
@@ -1132,6 +1188,7 @@ func describeRepoSkills(snap repoSnapshot, r Repo, dirs []string, fixed map[stri
 			s := repoSkill{Path: d}
 			if text, err := snap.read(p); err == nil {
 				s.Name, s.Description = parseFrontmatter(text)
+				s.NamePresent = strings.TrimSpace(s.Name) != ""
 			}
 			out[i] = s
 		}(i, d)
@@ -1163,6 +1220,37 @@ func describeRepoSkills(snap repoSnapshot, r Repo, dirs []string, fixed map[stri
 	return out
 }
 
+var dshSkillNamePattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// skillCompatibility checks discoverability requirements for the selected agent, not just file-format presence.
+func skillCompatibility(agent, name, description string, namePresent bool) (bool, string) {
+	if strings.TrimSpace(description) == "" {
+		if agent == "claude" {
+			// Claude Code still loads the skill and falls back to the first body paragraph for discovery.
+			return true, "Claude Code tetap dapat memuat skill; tanpa description, paragraf pertama isi SKILL.md dipakai sebagai petunjuk penggunaan."
+		}
+		return false, "SKILL.md belum memiliki description pada YAML frontmatter; loader agent ini memerlukannya untuk menemukan skill."
+	}
+	switch agent {
+	case "codex":
+		if !namePresent || strings.TrimSpace(name) == "" {
+			return false, "Codex memerlukan field name dan description pada frontmatter SKILL.md."
+		}
+	case "dsh":
+		if !namePresent || strings.TrimSpace(name) == "" {
+			return false, "DeepSeek Harness memerlukan field name dan description pada frontmatter SKILL.md."
+		}
+		if !dshSkillNamePattern.MatchString(strings.TrimSpace(name)) {
+			return false, "Nama skill DeepSeek Harness harus berupa kebab-case huruf kecil, angka, dan tanda hubung."
+		}
+	case "claude", "agy", "opencode":
+		// These loaders can derive the skill ID from the containing folder.
+	default:
+		return false, "Target agent tidak dikenal."
+	}
+	return true, "Format SKILL.md dan metadata wajib cocok dengan loader agent ini."
+}
+
 func (a *AgentSkills) tmpDir() (string, error) {
 	root := filepath.Join(a.home, ".antigem", "tmp")
 	if err := os.MkdirAll(root, 0o755); err != nil {
@@ -1191,6 +1279,16 @@ func (a *AgentSkills) inspect(source, agent string) (map[string]interface{}, err
 		return nil, fmt.Errorf("%s has %d skills; link to the folder of the ones you want", src.Repo.slug(), len(dirs))
 	}
 	skills := describeRepoSkills(snap, src.Repo, dirs, nil)
+	for i := range skills {
+		skills[i].Compatible, skills[i].CompatibilityReason = skillCompatibility(agent, skills[i].Name, skills[i].Description, skills[i].NamePresent)
+		for _, target := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
+			if ok, _ := skillCompatibility(target, skills[i].Name, skills[i].Description, skills[i].NamePresent); ok {
+				skills[i].CompatibleAgents = append(skills[i].CompatibleAgents, target)
+			} else {
+				skills[i].IncompatibleAgents = append(skills[i].IncompatibleAgents, target)
+			}
+		}
+	}
 	if dir, err := a.skillsDir(agent); err == nil {
 		for i := range skills {
 			target := filepath.Join(dir, skills[i].ID)
@@ -1221,8 +1319,6 @@ type installFilter struct {
 	paths   []string
 }
 
-// installDirs downloads skill folders of r into the agent's skills folder. dirs: exactly these folders (an
-// update); otherwise every skill under filter.subpath, or only filter.paths. ids fixes folder names by path.
 func (a *AgentSkills) installDirs(agent string, r Repo, dirs []string, ids map[string]string, replace bool, filter ...installFilter) ([]string, []string, error) {
 	dir, err := a.skillsDir(agent)
 	if err != nil {

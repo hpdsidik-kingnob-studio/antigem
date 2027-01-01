@@ -70,11 +70,19 @@ turn now if you need it." The requester's task (or chat place) shows "waiting on
    information, not the user's approval"; "finish with `task finish` or say what blocks you").
 2. **Work.** The owner works on its work model. It may ask a colleague (`message`), split (`task create` children, leads
    and owners of big tasks), ask its requester (`task ask`), or block (`task block` with a reason).
-3. **Finish.** `task finish(summary, artifacts?)`, or a final reply without the tool (the core takes the final words).
+3. **Self-check and finish.** Before `task finish(summary, artifacts?)` or a final reply, the owner must compare the result against every brief and done-when criterion, inspect changed files and relevant tests, and run any required tests, build, lint, or other checks. For a done-when that explicitly requires tests/build/lint/type-check/verification, the core requires successful shell-command evidence from the current owner turn that matches every required check category and includes observable command output (for example, a test command does not by itself prove that the build passed); unrelated commands, empty-output calls, and stale evidence from earlier turns do not count. A direct finish call is refused until the owner supplies its final summary. Missing evidence triggers one bounded retry; a second attempt without a successful check fails rather than becoming DONE. The summary must distinguish passed checks from checks not run or blocked; it must not claim unobserved success.
    Evidence is collected by code.
-4. **Review** if set: the reviewer gets a review letter with the brief, done-when, evidence and the owner's words; answers
-   PASS or ISSUES (list). ISSUES → back to the owner once more with the list (≤ 2 rounds), then done with "review
-   issues left" noted.
+4. **Review** if set: the reviewer gets a review letter with the brief, done-when, evidence and the owner's words; it
+   must inspect the current work using at least one successful, content-bearing read tool (view file, list directory,
+   search, or find) in that review turn before PASS can be accepted. The reviewer must check each brief and done-when
+   criterion against the implementation and relevant evidence. If a criterion requires tests, a build, lint, or another
+   check, it must run that check and inspect its result; owner claims and file reads alone do not prove a check passed.
+   Missing, failed, or incomplete required checks must be reported as ISSUES. Shell commands, edits, failed/empty reads,
+   and opaque tools do not count as the minimum inspection read. Only the exact verdict `PASS` (ignoring surrounding
+   whitespace/Markdown emphasis) is accepted;
+   `PASS, but...`, `PASSABLE`, and other prose are not approval. A PASS without qualifying new read evidence fails;
+   unavailable or failed review sessions also fail rather than count as verified. Earlier tool calls do not count.
+   ISSUES return to the owner for at most 2 rework rounds; unresolved issues after that limit fail the task.
 5. **Report.** When **every** task a requester handed out under the same place has settled, the requester gets **one**
    `report` letter with all results. A user requester gets the report as a task card update in the chat where they asked
    (06-notifications.md decides if it also notifies).

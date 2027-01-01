@@ -46,6 +46,10 @@ data class RepoSkillDto(
     val id: String = "",
     val name: String = "",
     val description: String = "",
+    val compatible: Boolean = false,
+    @SerialName("compatibility_reason") val compatibilityReason: String? = null,
+    @SerialName("compatible_agents") val compatibleAgents: List<String> = emptyList(),
+    @SerialName("incompatible_agents") val incompatibleAgents: List<String> = emptyList(),
     val exists: Boolean = false,
     @SerialName("same_source") val sameSource: Boolean = false
 )
@@ -76,6 +80,63 @@ data class AgentSkillsInstallResponse(
     val error: String? = null,
     val installed: List<String> = emptyList(),
     val replaced: List<String> = emptyList()
+)
+
+/** One source's result in a multi-repository inspection or install. */
+@Serializable
+data class AgentSkillsBatchInspectItem(
+    val source: String = "",
+    val success: Boolean = false,
+    val error: String? = null,
+    val repo: String = "",
+    val ref: String = "",
+    val subpath: String = "",
+    val skills: List<RepoSkillDto> = emptyList(),
+    @SerialName("plugin_kinds") val pluginKinds: List<String> = emptyList()
+)
+
+@Serializable
+data class AgentSkillsBatchInspectResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val results: List<AgentSkillsBatchInspectItem> = emptyList()
+)
+
+@Serializable
+data class AgentSkillsBatchInstallItem(
+    val source: String = "",
+    val paths: List<String> = emptyList(),
+    val success: Boolean = false,
+    val error: String? = null,
+    val installed: List<String> = emptyList(),
+    val replaced: List<String> = emptyList()
+)
+
+@Serializable
+data class AgentSkillsBatchInstallResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val results: List<AgentSkillsBatchInstallItem> = emptyList()
+)
+
+@Serializable
+data class AgentRuntimeCompatibility(
+    val id: String = "",
+    val status: String = "unavailable",
+    @SerialName("runtime_available") val runtimeAvailable: Boolean = false,
+    val executable: String? = null,
+    @SerialName("runtime_version") val runtimeVersion: String? = null,
+    @SerialName("skill_format") val skillFormat: String = "",
+    @SerialName("skill_root") val skillRoot: String = "",
+    @SerialName("loader_status") val loaderStatus: String = "",
+    val reason: String = ""
+)
+
+@Serializable
+data class AgentCompatibilityResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+    val agents: List<AgentRuntimeCompatibility> = emptyList()
 )
 
 @Serializable
@@ -130,6 +191,15 @@ object AgentSkillsClient {
     private suspend inline fun <reified T> post(path: String, body: kotlinx.serialization.json.JsonObject, slow: Boolean = true): T =
         json.decodeFromString(send(Request.Builder().url(url(path)).post(body.toString().toRequestBody(jsonType)).build(), slow))
 
+    /** Checks actual CLI availability on the currently selected execution host; this is not an auth check. */
+    suspend fun compatibility(): Result<AgentCompatibilityResponse> = runCatching {
+        val res: AgentCompatibilityResponse = json.decodeFromString(
+            send(Request.Builder().url(url("/compatibility")).get().build(), slow = false)
+        )
+        if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotListTheSkills)
+        res
+    }
+
     suspend fun list(agent: AgentKind): Result<AgentSkillsListResponse> = runCatching {
         val res: AgentSkillsListResponse = json.decodeFromString(send(Request.Builder().url(url("/?agent=" + agentId(agent))).get().build(), slow = false))
         if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotListTheSkills)
@@ -139,6 +209,40 @@ object AgentSkillsClient {
     suspend fun inspect(agent: AgentKind, source: String): Result<RepoSkillsInspectResponse> = runCatching {
         val res: RepoSkillsInspectResponse = post("/inspect", buildJsonObject { put("source", source); put("agent", agentId(agent)) })
         if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotReadTheRepository)
+        res
+    }
+
+    /** Inspects multiple GitHub sources independently; one bad repository does not hide the others. */
+    suspend fun inspectBatch(agent: AgentKind, sources: List<String>): Result<AgentSkillsBatchInspectResponse> = runCatching {
+        require(sources.isNotEmpty() && sources.size <= 50) { "Pilih 1–50 sumber GitHub." }
+        val res: AgentSkillsBatchInspectResponse = post("/inspect-batch", buildJsonObject {
+            put("agent", agentId(agent))
+            put("sources", JsonArray(sources.map { JsonPrimitive(it) }))
+        })
+        if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotReadTheRepository)
+        res
+    }
+
+    /** Installs selected skill folders from several sources, preserving per-source partial results. */
+    suspend fun installBatch(
+        agent: AgentKind,
+        items: List<Triple<String, List<String>, Boolean>>
+    ): Result<AgentSkillsBatchInstallResponse> = runCatching {
+        require(items.isNotEmpty() && items.size <= 300) { "Pilih 1–300 skill." }
+        val res: AgentSkillsBatchInstallResponse = post("/install-batch", buildJsonObject {
+            put("agent", agentId(agent))
+            put("items", kotlinx.serialization.json.buildJsonArray {
+                items.forEach { (source, paths, replace) ->
+                    add(buildJsonObject {
+                        put("source", source)
+                        put("paths", JsonArray(paths.map { JsonPrimitive(it) }))
+                        put("replace", replace)
+                    })
+                }
+            })
+        })
+        if (!res.success) error(res.error ?: ai.antigem.i18n.L.settings.agentSkills.couldNotAddTheSkills)
+        if (res.results.any { it.success && (it.installed.isNotEmpty() || it.replaced.isNotEmpty()) }) _changes.tryEmit(agent)
         res
     }
 

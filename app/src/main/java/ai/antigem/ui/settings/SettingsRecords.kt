@@ -29,8 +29,14 @@ internal fun SettingsRecords(content: @Composable (StorageEndpoint) -> Unit) {
 }
 
 /** A click may already have been queued when the connection changed in another window. */
-internal suspend fun <T> StorageEndpoint.forCurrentHost(request: suspend () -> Result<T>): Result<T> {
-    if (!current()) return Result.failure(IllegalStateException(L.settings.targets.hostChanged))
+internal suspend fun <T> executeForCurrentHost(
+    isCurrent: () -> Boolean,
+    request: suspend () -> Result<T>
+): Result<T> {
+    if (!isCurrent()) return Result.failure(IllegalStateException(L.settings.targets.hostChanged))
     val result = request()
-    return if (current()) result else Result.failure(IllegalStateException(L.settings.targets.hostChanged))
+    return if (isCurrent()) result else Result.failure(IllegalStateException(L.settings.targets.hostChanged))
 }
+
+internal suspend fun <T> StorageEndpoint.forCurrentHost(request: suspend () -> Result<T>): Result<T> =
+    executeForCurrentHost(::current, request)

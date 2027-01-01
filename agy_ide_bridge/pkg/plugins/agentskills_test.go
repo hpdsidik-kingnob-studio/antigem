@@ -273,7 +273,7 @@ func TestRemoveLinkedSkillKeepsTarget(t *testing.T) {
 	a, home := newTestSkills(t, nil)
 	outside := t.TempDir()
 	_ = os.WriteFile(filepath.Join(outside, skillFile), []byte(skillMD("linked", "x")), 0o644)
-	dir := filepath.Join(home, ".codex", "skills")
+	dir := filepath.Join(home, ".agents", "skills")
 	_ = os.MkdirAll(dir, 0o755)
 	if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
 		t.Skip("symlinks not supported")
@@ -321,6 +321,144 @@ func TestAgentSkillsHTTP(t *testing.T) {
 	}
 	if res := call("POST", "/agy-plugin", `{"source":"o/skills"}`); res["success"] != false || !strings.Contains(res["error"].(string), "not installed") {
 		t.Fatalf("agy-plugin without agy: %v", res)
+	}
+}
+
+func TestAgentSkillsBatchHTTPPartialResults(t *testing.T) {
+	a, home := newTestSkills(t, map[string]memSnapshot{
+		"o/skills": {"a/SKILL.md": skillMD("a", "A"), "b/SKILL.md": skillMD("b", "B")},
+	})
+	call := func(route, body string) map[string]interface{} {
+		req := httptest.NewRequest(http.MethodPost, "/api/agent-skills"+route, bytes.NewBufferString(body))
+		rec := httptest.NewRecorder()
+		a.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK { t.Fatalf("%s: HTTP %d", route, rec.Code) }
+		var out map[string]interface{}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil { t.Fatal(err) }
+		return out
+	}
+	inspected := call("/inspect-batch", `{"agent":"claude","sources":["o/skills","o/missing"]}`)
+	results, ok := inspected["results"].([]interface{})
+	if inspected["success"] != true || !ok || len(results) != 2 { t.Fatalf("inspect batch: %#v", inspected) }
+	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
+		t.Fatalf("inspect partial results: %#v", results)
+	}
+	installed := call("/install-batch", `{"agent":"claude","items":[{"source":"o/skills","paths":["a"]},{"source":"o/missing"}]}`)
+	results, ok = installed["results"].([]interface{})
+	if installed["success"] != true || !ok || len(results) != 2 { t.Fatalf("install batch: %#v", installed) }
+	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
+		t.Fatalf("install partial results: %#v", results)
+	}
+	if paths, ok := results[0].(map[string]interface{})["paths"].([]interface{}); !ok || len(paths) != 1 || paths[0] != "a" {
+		t.Fatalf("install result should identify selected skill path: %#v", results[0])
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "a", skillFile)); err != nil { t.Fatalf("successful source was not installed: %v", err) }
+	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "b")); !os.IsNotExist(err) { t.Fatal("unselected skill was installed") }
+}
+
+func TestAgentSkillsBatchReplacementConsentIsPerSkill(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	a, home := newTestSkills(t, map[string]memSnapshot{
+		"o/skills": {"a/SKILL.md": skillMD("a", "Repository A"), "b/SKILL.md": skillMD("b", "Repository B")},
+	})
+	skillsDir := filepath.Join(home, ".claude", "skills")
+	for _, id := range []string{"a", "b"} {
+		dir := filepath.Join(skillsDir, id)
+		if err := os.MkdirAll(dir, 0o755); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(filepath.Join(dir, skillFile), []byte(skillMD(id, "User "+id)), 0o644); err != nil { t.Fatal(err) }
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/agent-skills/install-batch", bytes.NewBufferString(
+		`{"agent":"claude","items":[{"source":"o/skills","paths":["a"],"replace":true},{"source":"o/skills","paths":["b"],"replace":false}]}`,
+	))
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, req)
+	var response map[string]interface{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil { t.Fatal(err) }
+	results, ok := response["results"].([]interface{})
+	if !ok || len(results) != 2 { t.Fatalf("batch response: %#v", response) }
+	if results[0].(map[string]interface{})["success"] != true || results[1].(map[string]interface{})["success"] != false {
+		t.Fatalf("replacement consent leaked between skills: %#v", results)
+	}
+	aText, err := os.ReadFile(filepath.Join(skillsDir, "a", skillFile))
+	if err != nil || !strings.Contains(string(aText), "Repository A") { t.Fatalf("approved skill was not replaced: %v %s", err, aText) }
+	bText, err := os.ReadFile(filepath.Join(skillsDir, "b", skillFile))
+	if err != nil || !strings.Contains(string(bText), "User b") { t.Fatalf("unapproved skill was changed: %v %s", err, bText) }
+}
+
+func TestSkillCompatibilityRequirements(t *testing.T) {
+	for _, agent := range []string{"claude", "codex", "agy", "opencode", "dsh"} {
+		ok, reason := skillCompatibility(agent, "review-helper", "Review code changes.", true)
+		if !ok || reason == "" {
+			t.Errorf("%s should accept a portable skill: ok=%v reason=%q", agent, ok, reason)
+		}
+	}
+	if ok, reason := skillCompatibility("claude", "review-helper", "", true); !ok || !strings.Contains(reason, "paragraf pertama") {
+		t.Errorf("Claude Code should load a skill without description using its body fallback: ok=%v reason=%q", ok, reason)
+	}
+	for _, agent := range []string{"codex", "agy", "opencode", "dsh"} {
+		ok, _ := skillCompatibility(agent, "review-helper", "", true)
+		if ok {
+			t.Errorf("%s should reject a skill without description", agent)
+		}
+	}
+	for _, agent := range []string{"codex", "dsh"} {
+		ok, _ := skillCompatibility(agent, "", "Review code changes.", false)
+		if ok {
+			t.Errorf("%s should require a frontmatter name", agent)
+		}
+	}
+	if ok, _ := skillCompatibility("dsh", "Review_Helper", "Review code changes.", true); ok {
+		t.Fatal("DeepSeek Harness should require a kebab-case name")
+	}
+	if ok, _ := skillCompatibility("local", "review-helper", "Review code changes.", true); ok {
+		t.Fatal("unknown agent must not be reported compatible")
+	}
+}
+
+func TestAgentSkillsUseDocumentedPersonalRoots(t *testing.T) {
+	a, home := newTestSkills(t, nil)
+	want := map[string]string{
+		"claude": filepath.Join(home, ".claude", "skills"),
+		"codex": filepath.Join(home, ".agents", "skills"),
+		"agy": filepath.Join(home, ".gemini", "config", "skills"),
+		"opencode": filepath.Join(home, ".config", "opencode", "skills"),
+		"dsh": filepath.Join(home, ".dsh", "skills"),
+	}
+	for agent, expected := range want {
+		got, err := a.skillsDir(agent)
+		if err != nil || got != expected {
+			t.Errorf("%s root = %q, %v; want %q", agent, got, err, expected)
+		}
+	}
+}
+
+func TestInspectReturnsFiveAgentCompatibilityMatrix(t *testing.T) {
+	a, _ := newTestSkills(t, map[string]memSnapshot{
+		"o/skills": {
+			"portable/SKILL.md": skillMD("portable-skill", "Works across agents."),
+			"no-name/SKILL.md": "---\ndescription: Works without a frontmatter name.\n---\nInstructions.\n",
+			"no-description/SKILL.md": "---\nname: no-description\n---\nInstructions.\n",
+		},
+	})
+	result, err := a.inspect("o/skills", "dsh")
+	if err != nil { t.Fatal(err) }
+	skills, ok := result["skills"].([]repoSkill)
+	if !ok || len(skills) != 3 { t.Fatalf("skills: %#v", result["skills"]) }
+	byID := map[string]repoSkill{}
+	for _, skill := range skills { byID[skill.ID] = skill }
+	portable := byID["portable"]
+	if !portable.Compatible || len(portable.CompatibleAgents) != 5 || len(portable.IncompatibleAgents) != 0 {
+		t.Fatalf("portable matrix: %+v", portable)
+	}
+	noName := byID["no-name"]
+	if noName.Compatible || !reflect.DeepEqual(noName.CompatibleAgents, []string{"claude", "agy", "opencode"}) ||
+		!reflect.DeepEqual(noName.IncompatibleAgents, []string{"codex", "dsh"}) {
+		t.Fatalf("missing-name matrix: %+v", noName)
+	}
+	noDescription := byID["no-description"]
+	if noDescription.Compatible || !reflect.DeepEqual(noDescription.CompatibleAgents, []string{"claude"}) ||
+		!reflect.DeepEqual(noDescription.IncompatibleAgents, []string{"codex", "agy", "opencode", "dsh"}) {
+		t.Fatalf("missing-description matrix: %+v", noDescription)
 	}
 }
 
@@ -374,7 +512,7 @@ func TestToggleClaudeAndAgySkills(t *testing.T) {
 	}
 
 	// Antigravity: the folder moves aside and back
-	agyDir := filepath.Join(home, ".gemini", "antigravity", "skills")
+	agyDir := filepath.Join(home, ".gemini", "config", "skills")
 	write(filepath.Join(agyDir, "notes", skillFile), skillMD("notes", "N"))
 	if err := a.setEnabled(ctx, "agy", "notes", false); err != nil {
 		t.Fatal(err)
@@ -405,5 +543,29 @@ func TestToggleClaudeAndAgySkills(t *testing.T) {
 	}
 	if got := a.agyPluginStates(); got["demo-plug"] {
 		t.Fatalf("agy plugin: %v", got)
+	}
+}
+
+func TestAgentSkillsHonorCustomSkillRoots(t *testing.T) {
+	a, home := newTestSkills(t, nil)
+	claudeHome := filepath.Join(home, "claude-config")
+	xdgHome := filepath.Join(home, "xdg-config")
+	dshHome := filepath.Join(home, "dsh-home")
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeHome)
+	t.Setenv("XDG_CONFIG_HOME", xdgHome)
+	t.Setenv("DSH_HOME", dshHome)
+
+	want := map[string]string{
+		"claude": filepath.Join(claudeHome, "skills"),
+		"codex": filepath.Join(home, ".agents", "skills"),
+		"agy": filepath.Join(home, ".gemini", "config", "skills"),
+		"opencode": filepath.Join(xdgHome, "opencode", "skills"),
+		"dsh": filepath.Join(dshHome, "skills"),
+	}
+	for agent, expected := range want {
+		got, err := a.skillsDir(agent)
+		if err != nil || got != expected {
+			t.Errorf("%s custom root = %q, %v; want %q", agent, got, err, expected)
+		}
 	}
 }
